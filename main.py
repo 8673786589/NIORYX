@@ -1,0 +1,378 @@
+
+from typing import Literal
+import math
+import os
+import logging
+
+from dotenv import load_dotenv
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    HTTPException,
+    Query,
+    Request
+)
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from sqlalchemy.orm import Session
+
+from database.connection import get_db
+from models.transaction import Transaction
+from app.schemas import (
+    TransactionCreate,
+    TransactionResponse,
+    TransactionPaginatedResponse,
+    APIErrorResponse
+)
+from services.transaction_service import create_transaction
+from core.logging_config import configure_logging
+
+
+load_dotenv()
+
+# Initialise NIORYX logging.
+configure_logging()
+
+logger = logging.getLogger("nioryx")
+
+
+RiskLevel = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+
+
+app = FastAPI(
+    title=os.getenv("PROJECT_NAME", "NIORYX"),
+    description=(
+        "NIORYX by Vinay Konda Reddy Goluguri | "
+        "Financial Fraud Intelligence Platform"
+    ),
+    version=os.getenv("PROJECT_VERSION", "1.0.0")
+)
+
+
+# --------------------------------------------------
+# CENTRALIZED ERROR HANDLING
+# --------------------------------------------------
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(
+    request: Request,
+    exc: HTTPException
+):
+    if exc.status_code == 409:
+        error_code = "DUPLICATE_TRANSACTION"
+    elif exc.status_code == 404:
+        error_code = "NOT_FOUND"
+    else:
+        error_code = "HTTP_ERROR"
+
+    message = (
+        exc.detail
+        if isinstance(exc.detail, str)
+        else "The request could not be completed."
+    )
+
+    logger.warning(
+        "HTTP error | method=%s | path=%s | status=%s | code=%s",
+        request.method,
+        request.url.path,
+        exc.status_code,
+        error_code
+    )
+
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "success": False,
+            "error": {
+                "code": error_code,
+                "message": message,
+                "details": None
+            }
+        },
+        headers=exc.headers
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def starlette_http_exception_handler(
+    request: Request,
+    exc: StarletteHTTPException
+):
+    if exc.status_code == 404:
+        error_code = "NOT_FOUND"
+        message = "The requested resource was not found."
+    else:
+        error_code = "HTTP_ERROR"
+        message = (
+            exc.detail
+            if isinstance(exc.detail, str)
+            else "The request could not be completed."
+        )
+
+    logger.warning(
+        "HTTP error | method=%s | path=%s | status=%s | code=%s",
+        request.method,
+        request.url.path,
+        exc.status_code,
+        error_code
+    )
+
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "success": False,
+            "error": {
+                "code": error_code,
+                "message": message,
+                "details": None
+            }
+        },
+        headers=exc.headers
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request,
+    exc: RequestValidationError
+):
+    validation_details = [
+        {
+            "location": list(error["loc"]),
+            "message": error["msg"],
+            "type": error["type"]
+        }
+        for error in exc.errors()
+    ]
+
+    logger.warning(
+        "Request validation failed | method=%s | path=%s | error_count=%s",
+        request.method,
+        request.url.path,
+        len(validation_details)
+    )
+
+    return JSONResponse(
+        status_code=422,
+        content={
+            "success": False,
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "The request contains invalid data.",
+                "details": validation_details
+            }
+        }
+    )
+
+
+@app.exception_handler(Exception)
+async def unexpected_exception_handler(
+    request: Request,
+    exc: Exception
+):
+    logger.exception(
+        "Unexpected server exception | method=%s | path=%s",
+        request.method,
+        request.url.path
+    )
+
+    return JSONResponse(
+        status_code=500,
+        content={
+            "success": False,
+            "error": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": (
+                    "An unexpected server error occurred."
+                ),
+                "details": None
+            }
+        }
+    )
+
+
+# --------------------------------------------------
+# API CONFIGURATION
+# --------------------------------------------------
+
+api_v1_router = APIRouter(
+    prefix="/api/v1",
+    tags=["API v1"]
+)
+
+
+@app.get("/")
+def home():
+    return {
+        "project": os.getenv("PROJECT_NAME"),
+        "owner": os.getenv("PROJECT_OWNER"),
+        "version": os.getenv("PROJECT_VERSION"),
+        "message": "Financial Fraud Intelligence Platform is running!",
+        "status": "operational"
+    }
+
+
+@app.get("/about")
+def about():
+    return {
+        "project": os.getenv("PROJECT_NAME"),
+        "owner": os.getenv("PROJECT_OWNER"),
+        "version": os.getenv("PROJECT_VERSION"),
+        "purpose": "Real-Time Financial Fraud Detection"
+    }
+
+
+# --------------------------------------------------
+# SHARED TRANSACTION LOGIC
+# --------------------------------------------------
+
+def get_transactions_logic(
+    page: int,
+    page_size: int,
+    user_id: str | None,
+    risk_level: RiskLevel | None,
+    db: Session
+):
+    query = db.query(Transaction)
+
+    if user_id is not None:
+        query = query.filter(
+            Transaction.user_id == user_id
+        )
+
+    if risk_level is not None:
+        query = query.filter(
+            Transaction.risk_level == risk_level
+        )
+
+    total_transactions = query.count()
+
+    total_pages = math.ceil(
+        total_transactions / page_size
+    )
+
+    offset = (page - 1) * page_size
+
+    transactions = (
+        query
+        .order_by(
+            Transaction.timestamp.desc(),
+            Transaction.transaction_id.desc()
+        )
+        .offset(offset)
+        .limit(page_size)
+        .all()
+    )
+
+    return {
+        "page": page,
+        "page_size": page_size,
+        "total_transactions": total_transactions,
+        "total_pages": total_pages,
+        "transactions": transactions
+    }
+
+
+def create_transaction_logic(
+    transaction_data: TransactionCreate,
+    db: Session
+):
+    try:
+        return create_transaction(
+            db,
+            transaction_data
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=409,
+            detail=str(error)
+        ) from error
+
+
+# --------------------------------------------------
+# LEGACY TRANSACTION ENDPOINTS
+# --------------------------------------------------
+
+@app.get(
+    "/transactions",
+    response_model=TransactionPaginatedResponse,
+    summary="Get transactions (legacy route)"
+)
+def get_transactions(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    user_id: str | None = Query(default=None, min_length=1),
+    risk_level: RiskLevel | None = Query(default=None),
+    db: Session = Depends(get_db)
+):
+    return get_transactions_logic(
+        page,
+        page_size,
+        user_id,
+        risk_level,
+        db
+    )
+
+
+@app.post(
+    "/transactions",
+    response_model=TransactionResponse,
+    status_code=201,
+    summary="Create transaction (legacy route)"
+)
+def add_transaction(
+    transaction_data: TransactionCreate,
+    db: Session = Depends(get_db)
+):
+    return create_transaction_logic(
+        transaction_data,
+        db
+    )
+
+
+# --------------------------------------------------
+# VERSION 1 TRANSACTION ENDPOINTS
+# --------------------------------------------------
+
+@api_v1_router.get(
+    "/transactions",
+    response_model=TransactionPaginatedResponse,
+    summary="Get transactions"
+)
+def get_transactions_v1(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    user_id: str | None = Query(default=None, min_length=1),
+    risk_level: RiskLevel | None = Query(default=None),
+    db: Session = Depends(get_db)
+):
+    return get_transactions_logic(
+        page,
+        page_size,
+        user_id,
+        risk_level,
+        db
+    )
+
+
+@api_v1_router.post(
+    "/transactions",
+    response_model=TransactionResponse,
+    status_code=201,
+    summary="Create transaction"
+)
+def add_transaction_v1(
+    transaction_data: TransactionCreate,
+    db: Session = Depends(get_db)
+):
+    return create_transaction_logic(
+        transaction_data,
+        db
+    )
+
+
+# Register version 1 routes.
+app.include_router(api_v1_router)
