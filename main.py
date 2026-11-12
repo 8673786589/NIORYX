@@ -19,6 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
+from database.health import check_database_health
 from models.transaction import Transaction
 from app.schemas import (
     TransactionCreate,
@@ -32,7 +33,7 @@ from core.logging_config import configure_logging
 
 load_dotenv()
 
-# Initialise NIORYX logging.
+# Initialize NIORYX logging.
 configure_logging()
 
 logger = logging.getLogger("nioryx")
@@ -221,6 +222,35 @@ def about():
         "owner": os.getenv("PROJECT_OWNER"),
         "version": os.getenv("PROJECT_VERSION"),
         "purpose": "Real-Time Financial Fraud Detection"
+    }
+
+
+# --------------------------------------------------
+# DATABASE HEALTH ENDPOINT
+# --------------------------------------------------
+
+@api_v1_router.get(
+    "/health/database",
+    summary="Check NIORYX database health",
+    description=(
+        "Checks whether the configured database is reachable."
+    )
+)
+def database_health():
+    result = check_database_health()
+
+    if result["status"] == "unhealthy":
+        logger.error("NIORYX database health check reported unhealthy")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Database is currently unavailable."
+        )
+
+    return {
+        "success": True,
+        "service": "NIORYX Database",
+        "health": result
     }
 
 
