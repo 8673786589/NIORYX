@@ -1,16 +1,80 @@
 
 import unittest
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from main import app
+from database.connection import base, get_db
 
 
 class TestRequestTracingMiddleware(unittest.TestCase):
 
     def setUp(self):
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool
+        )
+
+        self.TestSessionLocal = sessionmaker(
+            bind=self.engine,
+            autoflush=False,
+            autocommit=False
+        )
+
+        base.metadata.create_all(bind=self.engine)
+
+        def override_get_db():
+            db = self.TestSessionLocal()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+
         self.client = TestClient(app)
+
+        # Create an analyst account for authenticated API tests.
+        self.email = f"middleware-{uuid4().hex}@example.com"
+        self.password = "StrongPassword123!"
+
+        register_response = self.client.post(
+            "/auth/register",
+            json={
+                "email": self.email,
+                "password": self.password
+            }
+        )
+
+        if register_response.status_code != 201:
+            raise RuntimeError("Unable to create middleware test account.")
+
+        login_response = self.client.post(
+            "/auth/login",
+            json={
+                "email": self.email,
+                "password": self.password
+            }
+        )
+
+        if login_response.status_code != 200:
+            raise RuntimeError("Unable to authenticate middleware test account.")
+
+        self.auth_headers = {
+            "Authorization": (
+                f"Bearer {login_response.json()['access_token']}"
+            )
+        }
+
+    def tearDown(self):
+        app.dependency_overrides.clear()
+        base.metadata.drop_all(bind=self.engine)
+        self.engine.dispose()
 
     def test_successful_request_receives_request_id(self):
         response = self.client.get("/")
@@ -20,7 +84,6 @@ class TestRequestTracingMiddleware(unittest.TestCase):
 
         request_id = response.headers["X-Request-ID"]
 
-        # Confirm that the request ID is a valid UUID.
         parsed_id = UUID(request_id)
         self.assertEqual(str(parsed_id), request_id)
 
@@ -36,7 +99,10 @@ class TestRequestTracingMiddleware(unittest.TestCase):
         self.assertNotEqual(first_id, second_id)
 
     def test_validation_error_receives_request_id(self):
-        response = self.client.get("/transactions?page=0")
+        response = self.client.get(
+            "/transactions?page=0",
+            headers=self.auth_headers
+        )
 
         self.assertEqual(response.status_code, 422)
         self.assertIn("X-Request-ID", response.headers)

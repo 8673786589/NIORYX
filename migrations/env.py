@@ -4,11 +4,13 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
-
 from dotenv import load_dotenv
 
 from database.connection import base, DATABASE_URL
+
+# Import all database models so Alembic can detect their tables.
 from models.transaction import Transaction
+from models.user import User
 
 
 load_dotenv()
@@ -19,7 +21,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 
-# Tell Alembic about all NIORYX database models
+# Register all NIORYX database models with Alembic.
 target_metadata = base.metadata
 
 
@@ -29,6 +31,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        compare_type=True,
     )
 
     with context.begin_transaction():

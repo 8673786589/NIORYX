@@ -13,20 +13,25 @@ from services.transaction_intelligence_service import (
 
 def create_transaction(
     db: Session,
-    transaction_data: TransactionCreate
+    transaction_data: TransactionCreate,
+    authenticated_user_id: str
 ):
+    if not authenticated_user_id or not authenticated_user_id.strip():
+        raise ValueError("A valid authenticated user ID is required.")
+
+    # Ownership is assigned by the backend, never by the client.
     new_transaction = Transaction(
-        **transaction_data.model_dump()
+        **transaction_data.model_dump(),
+        user_id=authenticated_user_id
     )
 
-    # Step 1: Analyse the user's historical behaviour.
+    # Step 1: Analyse the authenticated user's historical behaviour.
     intelligence = get_transaction_intelligence(
         db,
         new_transaction
     )
 
-    # Step 2: Calculate the initial risk assessment
-    # using actual historical indicators.
+    # Step 2: Calculate the initial risk assessment.
     risk_assessment = calculate_risk_score(
         transaction=new_transaction,
         recent_transaction_count=intelligence[

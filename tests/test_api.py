@@ -11,12 +11,13 @@ from sqlalchemy.pool import StaticPool
 from main import app
 from database.connection import base, get_db
 from models.transaction import Transaction
+from models.user import User
+from auth.security import hash_password
 
 
 class TestTransactionAPI(unittest.TestCase):
 
     def setUp(self):
-        # Create an isolated temporary database for API tests.
         self.engine = create_engine(
             "sqlite://",
             connect_args={"check_same_thread": False},
@@ -31,7 +32,6 @@ class TestTransactionAPI(unittest.TestCase):
 
         base.metadata.create_all(bind=self.engine)
 
-        # Connect FastAPI to the temporary test database.
         def override_get_db():
             db = self.TestSessionLocal()
             try:
@@ -40,7 +40,6 @@ class TestTransactionAPI(unittest.TestCase):
                 db.close()
 
         app.dependency_overrides[get_db] = override_get_db
-
         self.client = TestClient(app)
 
     def tearDown(self):
@@ -48,13 +47,52 @@ class TestTransactionAPI(unittest.TestCase):
         base.metadata.drop_all(bind=self.engine)
         self.engine.dispose()
 
-    def add_test_transaction(
-        self,
-        user_id,
-        risk_level,
-        seconds_ago=0
-    ):
-        # Insert test data directly into the temporary database.
+    def create_account(self, role="analyst"):
+        email = f"{role}-{uuid4().hex}@example.com"
+        password = "StrongPassword123!"
+
+        if role == "analyst":
+            response = self.client.post(
+                "/auth/register",
+                json={"email": email, "password": password}
+            )
+            self.assertEqual(response.status_code, 201)
+        else:
+            db = self.TestSessionLocal()
+            user = User(
+                email=email,
+                password_hash=hash_password(password),
+                role=role,
+                is_active=True
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+            db.close()
+
+        login_response = self.client.post(
+            "/auth/login",
+            json={"email": email, "password": password}
+        )
+        self.assertEqual(login_response.status_code, 200)
+
+        token = login_response.json()["access_token"]
+
+        account_response = self.client.get(
+            "/auth/me",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        self.assertEqual(account_response.status_code, 200)
+
+        return {
+            "user_id": account_response.json()["user_id"],
+            "token": token
+        }
+
+    def auth_headers(self, account):
+        return {"Authorization": f"Bearer {account['token']}"}
+
+    def add_test_transaction(self, user_id, risk_level, seconds_ago=0):
         db = self.TestSessionLocal()
 
         transaction = Transaction(
@@ -77,24 +115,32 @@ class TestTransactionAPI(unittest.TestCase):
         db.commit()
         db.close()
 
+    def transaction_payload(self):
+        return {
+            "transaction_id": f"API-TEST-{uuid4().hex}",
+            "amount": 5000,
+            "currency": "INR",
+            "merchant": "API Test Store",
+            "location": "Ravulapalem"
+        }
+
+    # --------------------------------------------------
+    # LEGACY TRANSACTION API TESTS
+    # --------------------------------------------------
+
     def test_valid_transaction_returns_201(self):
+        account = self.create_account()
+
         response = self.client.post(
             "/transactions",
-            json={
-                "transaction_id": f"API-TEST-{uuid4().hex}",
-                "user_id": f"API-USER-{uuid4().hex}",
-                "amount": 5000,
-                "currency": "INR",
-                "merchant": "API Test Store",
-                "location": "Ravulapalem"
-            }
+            headers=self.auth_headers(account),
+            json=self.transaction_payload()
         )
 
         self.assertEqual(response.status_code, 201)
-
         data = response.json()
-
         self.assertEqual(data["amount"], 5000)
+        self.assertEqual(data["user_id"], account["user_id"])
         self.assertEqual(data["risk_score"], 10)
         self.assertEqual(data["risk_level"], "LOW")
         self.assertIn(
@@ -102,80 +148,95 @@ class TestTransactionAPI(unittest.TestCase):
             data["risk_reasons"]
         )
 
-    def test_negative_amount_returns_422(self):
+    def test_client_cannot_choose_transaction_owner(self):
+        account = self.create_account()
+        payload = self.transaction_payload()
+        payload["user_id"] = "SOMEONE-ELSE"
+
         response = self.client.post(
             "/transactions",
-            json={
-                "transaction_id": f"API-TEST-{uuid4().hex}",
-                "user_id": "API-USER-002",
-                "amount": -500,
-                "currency": "INR",
-                "merchant": "Test Store",
-                "location": "Ravulapalem"
-            }
+            headers=self.auth_headers(account),
+            json=payload
         )
 
+        self.assertEqual(response.status_code, 422)
+
+    def test_unauthenticated_transaction_creation_is_rejected(self):
+        response = self.client.post(
+            "/transactions",
+            json=self.transaction_payload()
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_negative_amount_returns_422(self):
+        account = self.create_account()
+        payload = self.transaction_payload()
+        payload["amount"] = -500
+
+        response = self.client.post(
+            "/transactions",
+            headers=self.auth_headers(account),
+            json=payload
+        )
         self.assertEqual(response.status_code, 422)
 
     def test_missing_merchant_returns_422(self):
+        account = self.create_account()
+        payload = self.transaction_payload()
+        del payload["merchant"]
+
         response = self.client.post(
             "/transactions",
-            json={
-                "transaction_id": f"API-TEST-{uuid4().hex}",
-                "user_id": "API-USER-003",
-                "amount": 500,
-                "currency": "INR",
-                "location": "Ravulapalem"
-            }
+            headers=self.auth_headers(account),
+            json=payload
         )
-
         self.assertEqual(response.status_code, 422)
 
     def test_invalid_currency_length_returns_422(self):
+        account = self.create_account()
+        payload = self.transaction_payload()
+        payload["currency"] = "IN"
+
         response = self.client.post(
             "/transactions",
-            json={
-                "transaction_id": f"API-TEST-{uuid4().hex}",
-                "user_id": "API-USER-004",
-                "amount": 500,
-                "currency": "IN",
-                "merchant": "Test Store",
-                "location": "Ravulapalem"
-            }
+            headers=self.auth_headers(account),
+            json=payload
         )
-
         self.assertEqual(response.status_code, 422)
 
     def test_get_transactions_returns_200(self):
-        response = self.client.get("/transactions")
+        account = self.create_account()
+
+        response = self.client.get(
+            "/transactions",
+            headers=self.auth_headers(account)
+        )
 
         self.assertEqual(response.status_code, 200)
-
         data = response.json()
-
-        self.assertIsInstance(data, dict)
         self.assertEqual(data["page"], 1)
         self.assertEqual(data["page_size"], 20)
         self.assertEqual(data["total_transactions"], 0)
         self.assertEqual(data["total_pages"], 0)
         self.assertIsInstance(data["transactions"], list)
 
+    def test_unauthenticated_transaction_listing_is_rejected(self):
+        response = self.client.get("/transactions")
+        self.assertEqual(response.status_code, 401)
+
     def test_pagination_returns_requested_number_of_transactions(self):
+        account = self.create_account()
+
         for seconds in range(3):
-            self.add_test_transaction(
-                user_id="PAGE-USER",
-                risk_level="LOW",
-                seconds_ago=seconds
-            )
+            self.add_test_transaction(account["user_id"], "LOW", seconds)
 
         response = self.client.get(
-            "/transactions?page=1&page_size=2"
+            "/transactions?page=1&page_size=2",
+            headers=self.auth_headers(account)
         )
 
         self.assertEqual(response.status_code, 200)
-
         data = response.json()
-
         self.assertEqual(data["page"], 1)
         self.assertEqual(data["page_size"], 2)
         self.assertEqual(data["total_transactions"], 3)
@@ -183,84 +244,108 @@ class TestTransactionAPI(unittest.TestCase):
         self.assertEqual(len(data["transactions"]), 2)
 
     def test_second_page_returns_remaining_transaction(self):
+        account = self.create_account()
+
         for seconds in range(3):
-            self.add_test_transaction(
-                user_id="PAGE-USER",
-                risk_level="LOW",
-                seconds_ago=seconds
-            )
+            self.add_test_transaction(account["user_id"], "LOW", seconds)
 
         response = self.client.get(
-            "/transactions?page=2&page_size=2"
+            "/transactions?page=2&page_size=2",
+            headers=self.auth_headers(account)
         )
 
         self.assertEqual(response.status_code, 200)
-
         data = response.json()
-
         self.assertEqual(data["page"], 2)
         self.assertEqual(data["total_transactions"], 3)
         self.assertEqual(len(data["transactions"]), 1)
 
-    def test_user_filter_returns_only_matching_transactions(self):
-        self.add_test_transaction("USER-A", "LOW")
-        self.add_test_transaction("USER-A", "MEDIUM")
-        self.add_test_transaction("USER-B", "HIGH")
+    def test_user_filter_cannot_access_another_user(self):
+        account_a = self.create_account()
+        account_b = self.create_account()
+
+        self.add_test_transaction(account_a["user_id"], "LOW")
+        self.add_test_transaction(account_b["user_id"], "HIGH")
 
         response = self.client.get(
-            "/transactions?user_id=USER-A"
+            f"/transactions?user_id={account_b['user_id']}",
+            headers=self.auth_headers(account_a)
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_analyst_sees_only_own_transactions(self):
+        account_a = self.create_account()
+        account_b = self.create_account()
+
+        self.add_test_transaction(account_a["user_id"], "LOW")
+        self.add_test_transaction(account_b["user_id"], "HIGH")
+
+        response = self.client.get(
+            "/transactions",
+            headers=self.auth_headers(account_a)
         )
 
         self.assertEqual(response.status_code, 200)
-
         data = response.json()
+        self.assertEqual(data["total_transactions"], 1)
+        self.assertEqual(
+            data["transactions"][0]["user_id"],
+            account_a["user_id"]
+        )
 
-        self.assertEqual(data["total_transactions"], 2)
+    def test_analyst_can_filter_own_transactions(self):
+        account = self.create_account()
+        self.add_test_transaction(account["user_id"], "LOW")
+        self.add_test_transaction(account["user_id"], "HIGH")
 
-        for transaction in data["transactions"]:
-            self.assertEqual(transaction["user_id"], "USER-A")
+        response = self.client.get(
+            f"/transactions?user_id={account['user_id']}",
+            headers=self.auth_headers(account)
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total_transactions"], 2)
 
     def test_risk_filter_returns_only_matching_transactions(self):
-        self.add_test_transaction("RISK-USER-1", "LOW")
-        self.add_test_transaction("RISK-USER-2", "MEDIUM")
-        self.add_test_transaction("RISK-USER-3", "HIGH")
+        account = self.create_account()
+
+        for level in ["LOW", "MEDIUM", "HIGH"]:
+            self.add_test_transaction(account["user_id"], level)
 
         response = self.client.get(
-            "/transactions?risk_level=MEDIUM"
+            "/transactions?risk_level=MEDIUM",
+            headers=self.auth_headers(account)
         )
 
         self.assertEqual(response.status_code, 200)
-
         data = response.json()
-
         self.assertEqual(data["total_transactions"], 1)
 
         for transaction in data["transactions"]:
             self.assertEqual(transaction["risk_level"], "MEDIUM")
 
     def test_invalid_risk_level_returns_422(self):
-        response = self.client.get(
-            "/transactions?risk_level=UNKNOWN"
-        )
+        account = self.create_account()
 
+        response = self.client.get(
+            "/transactions?risk_level=UNKNOWN",
+            headers=self.auth_headers(account)
+        )
         self.assertEqual(response.status_code, 422)
 
     def test_out_of_range_page_returns_empty_transactions(self):
+        account = self.create_account()
+
         for seconds in range(3):
-            self.add_test_transaction(
-                user_id="EDGE-USER",
-                risk_level="LOW",
-                seconds_ago=seconds
-            )
+            self.add_test_transaction(account["user_id"], "LOW", seconds)
 
         response = self.client.get(
-            "/transactions?page=100&page_size=2"
+            "/transactions?page=100&page_size=2",
+            headers=self.auth_headers(account)
         )
 
         self.assertEqual(response.status_code, 200)
-
         data = response.json()
-
         self.assertEqual(data["page"], 100)
         self.assertEqual(data["page_size"], 2)
         self.assertEqual(data["total_transactions"], 3)
@@ -268,39 +353,71 @@ class TestTransactionAPI(unittest.TestCase):
         self.assertEqual(data["transactions"], [])
 
     def test_page_zero_returns_422(self):
-        response = self.client.get(
-            "/transactions?page=0"
-        )
+        account = self.create_account()
 
+        response = self.client.get(
+            "/transactions?page=0",
+            headers=self.auth_headers(account)
+        )
         self.assertEqual(response.status_code, 422)
 
     def test_page_size_above_limit_returns_422(self):
-        response = self.client.get(
-            "/transactions?page_size=101"
-        )
+        account = self.create_account()
 
+        response = self.client.get(
+            "/transactions?page_size=101",
+            headers=self.auth_headers(account)
+        )
         self.assertEqual(response.status_code, 422)
 
-    def test_unexpected_server_error_returns_500(self):
+    def test_admin_can_view_all_transactions(self):
+        admin = self.create_account(role="admin")
+        account_a = self.create_account()
+        account_b = self.create_account()
 
-        # Simulate an unexpected database dependency failure.
+        self.add_test_transaction(account_a["user_id"], "LOW")
+        self.add_test_transaction(account_b["user_id"], "HIGH")
+
+        response = self.client.get(
+            "/transactions",
+            headers=self.auth_headers(admin)
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total_transactions"], 2)
+
+    def test_admin_can_filter_by_user_id(self):
+        admin = self.create_account(role="admin")
+        account_a = self.create_account()
+        account_b = self.create_account()
+
+        self.add_test_transaction(account_a["user_id"], "LOW")
+        self.add_test_transaction(account_b["user_id"], "HIGH")
+
+        response = self.client.get(
+            f"/transactions?user_id={account_a['user_id']}",
+            headers=self.auth_headers(admin)
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total_transactions"], 1)
+
+    def test_unexpected_server_error_returns_500(self):
+        account = self.create_account()
+
         def broken_get_db():
             raise RuntimeError("Simulated database failure")
 
         app.dependency_overrides[get_db] = broken_get_db
 
-        # Prevent the test client from re-raising the server exception.
-        with TestClient(
-            app,
-            raise_server_exceptions=False
-        ) as error_client:
-
-            response = error_client.get("/transactions")
+        with TestClient(app, raise_server_exceptions=False) as error_client:
+            response = error_client.get(
+                "/transactions",
+                headers=self.auth_headers(account)
+            )
 
         self.assertEqual(response.status_code, 500)
-
         data = response.json()
-
         self.assertEqual(data["success"], False)
         self.assertEqual(
             data["error"]["code"],
@@ -311,6 +428,94 @@ class TestTransactionAPI(unittest.TestCase):
             "An unexpected server error occurred."
         )
         self.assertIsNone(data["error"]["details"])
+
+    # --------------------------------------------------
+    # API V1 SECURITY TESTS
+    # --------------------------------------------------
+
+    def test_v1_unauthenticated_listing_is_rejected(self):
+        response = self.client.get("/api/v1/transactions")
+        self.assertEqual(response.status_code, 401)
+
+    def test_v1_unauthenticated_creation_is_rejected(self):
+        response = self.client.post(
+            "/api/v1/transactions",
+            json=self.transaction_payload()
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_v1_transaction_creation_uses_authenticated_owner(self):
+        account = self.create_account()
+
+        response = self.client.post(
+            "/api/v1/transactions",
+            headers=self.auth_headers(account),
+            json=self.transaction_payload()
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["user_id"], account["user_id"])
+
+    def test_v1_client_cannot_choose_transaction_owner(self):
+        account = self.create_account()
+        payload = self.transaction_payload()
+        payload["user_id"] = "SOMEONE-ELSE"
+
+        response = self.client.post(
+            "/api/v1/transactions",
+            headers=self.auth_headers(account),
+            json=payload
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_v1_analyst_sees_only_own_transactions(self):
+        account_a = self.create_account()
+        account_b = self.create_account()
+
+        self.add_test_transaction(account_a["user_id"], "LOW")
+        self.add_test_transaction(account_b["user_id"], "HIGH")
+
+        response = self.client.get(
+            "/api/v1/transactions",
+            headers=self.auth_headers(account_a)
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["total_transactions"], 1)
+        self.assertEqual(
+            data["transactions"][0]["user_id"],
+            account_a["user_id"]
+        )
+
+    def test_v1_analyst_cannot_filter_another_user(self):
+        account_a = self.create_account()
+        account_b = self.create_account()
+
+        self.add_test_transaction(account_a["user_id"], "LOW")
+        self.add_test_transaction(account_b["user_id"], "HIGH")
+
+        response = self.client.get(
+            f"/api/v1/transactions?user_id={account_b['user_id']}",
+            headers=self.auth_headers(account_a)
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_v1_admin_can_view_all_transactions(self):
+        admin = self.create_account(role="admin")
+        account_a = self.create_account()
+        account_b = self.create_account()
+
+        self.add_test_transaction(account_a["user_id"], "LOW")
+        self.add_test_transaction(account_b["user_id"], "HIGH")
+
+        response = self.client.get(
+            "/api/v1/transactions",
+            headers=self.auth_headers(admin)
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total_transactions"], 2)
 
 
 if __name__ == "__main__":

@@ -30,18 +30,16 @@ from app.schemas import (
 from services.transaction_service import create_transaction
 from core.logging_config import configure_logging
 from core.request_middleware import RequestTracingMiddleware
+from auth.routes import router as auth_router
+from auth.dependencies import get_current_user
 
 
 load_dotenv()
-
-# Initialize NIORYX logging.
 configure_logging()
 
 logger = logging.getLogger("nioryx")
 
-
 RiskLevel = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
-
 
 app = FastAPI(
     title=os.getenv("PROJECT_NAME", "NIORYX"),
@@ -52,8 +50,8 @@ app = FastAPI(
     version=os.getenv("PROJECT_VERSION", "1.0.0")
 )
 
-# Enable request tracing for all incoming requests.
 app.add_middleware(RequestTracingMiddleware)
+app.include_router(auth_router)
 
 
 # --------------------------------------------------
@@ -61,11 +59,7 @@ app.add_middleware(RequestTracingMiddleware)
 # --------------------------------------------------
 
 def get_request_id(request: Request) -> str:
-    return getattr(
-        request.state,
-        "request_id",
-        "unknown"
-    )
+    return getattr(request.state, "request_id", "unknown")
 
 
 def get_error_headers(request: Request, existing_headers=None):
@@ -79,10 +73,7 @@ def get_error_headers(request: Request, existing_headers=None):
 # --------------------------------------------------
 
 @app.exception_handler(HTTPException)
-async def http_exception_handler(
-    request: Request,
-    exc: HTTPException
-):
+async def http_exception_handler(request: Request, exc: HTTPException):
     if exc.status_code == 409:
         error_code = "DUPLICATE_TRANSACTION"
     elif exc.status_code == 404:
@@ -216,9 +207,7 @@ async def unexpected_exception_handler(
             "success": False,
             "error": {
                 "code": "INTERNAL_SERVER_ERROR",
-                "message": (
-                    "An unexpected server error occurred."
-                ),
+                "message": "An unexpected server error occurred.",
                 "details": None
             }
         },
@@ -264,16 +253,13 @@ def about():
 @api_v1_router.get(
     "/health/database",
     summary="Check NIORYX database health",
-    description=(
-        "Checks whether the configured database is reachable."
-    )
+    description="Checks whether the configured database is reachable."
 )
 def database_health():
     result = check_database_health()
 
     if result["status"] == "unhealthy":
         logger.error("NIORYX database health check reported unhealthy")
-
         raise HTTPException(
             status_code=503,
             detail="Database is currently unavailable."
@@ -284,6 +270,34 @@ def database_health():
         "service": "NIORYX Database",
         "health": result
     }
+
+
+# --------------------------------------------------
+# TRANSACTION ACCESS CONTROL
+# --------------------------------------------------
+
+def resolve_transaction_user_filter(
+    current_user,
+    requested_user_id: str | None
+) -> str | None:
+    """
+    Analysts are restricted to their own transactions.
+    Administrators may view all transactions or filter by user.
+    """
+
+    if current_user.role == "admin":
+        return requested_user_id
+
+    if (
+        requested_user_id is not None
+        and requested_user_id != current_user.user_id
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorized to access another user's transactions."
+        )
+
+    return current_user.user_id
 
 
 # --------------------------------------------------
@@ -300,21 +314,13 @@ def get_transactions_logic(
     query = db.query(Transaction)
 
     if user_id is not None:
-        query = query.filter(
-            Transaction.user_id == user_id
-        )
+        query = query.filter(Transaction.user_id == user_id)
 
     if risk_level is not None:
-        query = query.filter(
-            Transaction.risk_level == risk_level
-        )
+        query = query.filter(Transaction.risk_level == risk_level)
 
     total_transactions = query.count()
-
-    total_pages = math.ceil(
-        total_transactions / page_size
-    )
-
+    total_pages = math.ceil(total_transactions / page_size)
     offset = (page - 1) * page_size
 
     transactions = (
@@ -339,12 +345,14 @@ def get_transactions_logic(
 
 def create_transaction_logic(
     transaction_data: TransactionCreate,
+    authenticated_user_id: str,
     db: Session
 ):
     try:
         return create_transaction(
             db,
-            transaction_data
+            transaction_data,
+            authenticated_user_id
         )
 
     except ValueError as error:
@@ -368,12 +376,18 @@ def get_transactions(
     page_size: int = Query(default=20, ge=1, le=100),
     user_id: str | None = Query(default=None, min_length=1),
     risk_level: RiskLevel | None = Query(default=None),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
 ):
+    authorized_user_filter = resolve_transaction_user_filter(
+        current_user,
+        user_id
+    )
+
     return get_transactions_logic(
         page,
         page_size,
-        user_id,
+        authorized_user_filter,
         risk_level,
         db
     )
@@ -387,10 +401,12 @@ def get_transactions(
 )
 def add_transaction(
     transaction_data: TransactionCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
 ):
     return create_transaction_logic(
         transaction_data,
+        current_user.user_id,
         db
     )
 
@@ -409,12 +425,18 @@ def get_transactions_v1(
     page_size: int = Query(default=20, ge=1, le=100),
     user_id: str | None = Query(default=None, min_length=1),
     risk_level: RiskLevel | None = Query(default=None),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
 ):
+    authorized_user_filter = resolve_transaction_user_filter(
+        current_user,
+        user_id
+    )
+
     return get_transactions_logic(
         page,
         page_size,
-        user_id,
+        authorized_user_filter,
         risk_level,
         db
     )
@@ -428,13 +450,14 @@ def get_transactions_v1(
 )
 def add_transaction_v1(
     transaction_data: TransactionCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
 ):
     return create_transaction_logic(
         transaction_data,
+        current_user.user_id,
         db
     )
 
 
-# Register version 1 routes.
 app.include_router(api_v1_router)

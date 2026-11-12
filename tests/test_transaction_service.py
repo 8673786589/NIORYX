@@ -16,7 +16,6 @@ from services.transaction_service import create_transaction
 class TestTransactionService(unittest.TestCase):
 
     def setUp(self):
-        # Create an isolated in-memory database for each test.
         self.engine = create_engine(
             "sqlite://",
             connect_args={"check_same_thread": False},
@@ -58,10 +57,10 @@ class TestTransactionService(unittest.TestCase):
 
     def test_create_transaction(self):
         transaction_id = f"TXN-TEST-{uuid4().hex}"
+        authenticated_user_id = "USER-TEST-002"
 
         transaction_data = TransactionCreate(
             transaction_id=transaction_id,
-            user_id="USER-TEST-002",
             amount=1500.50,
             merchant="Test Store",
             location="Ravulapalem"
@@ -69,36 +68,41 @@ class TestTransactionService(unittest.TestCase):
 
         saved_transaction = create_transaction(
             self.db,
-            transaction_data
+            transaction_data,
+            authenticated_user_id
         )
 
-        self.assertEqual(
-            saved_transaction.transaction_id,
-            transaction_id
-        )
+        self.assertEqual(saved_transaction.transaction_id, transaction_id)
         self.assertEqual(saved_transaction.amount, 1500.50)
         self.assertEqual(saved_transaction.merchant, "Test Store")
+        self.assertEqual(saved_transaction.user_id, authenticated_user_id)
 
     def test_duplicate_transaction_id(self):
-        transaction_id = f"TXN-DUP-{uuid4().hex}"
-
         transaction_data = TransactionCreate(
-            transaction_id=transaction_id,
-            user_id="USER-TEST-003",
+            transaction_id=f"TXN-DUP-{uuid4().hex}",
             amount=1500.50,
             merchant="Test Store",
             location="Ravulapalem"
         )
 
-        create_transaction(self.db, transaction_data)
+        authenticated_user_id = "USER-TEST-003"
+
+        create_transaction(
+            self.db,
+            transaction_data,
+            authenticated_user_id
+        )
 
         with self.assertRaises(ValueError):
-            create_transaction(self.db, transaction_data)
+            create_transaction(
+                self.db,
+                transaction_data,
+                authenticated_user_id
+            )
 
     def test_transaction_receives_risk_assessment(self):
         transaction_data = TransactionCreate(
             transaction_id=f"TXN-RISK-{uuid4().hex}",
-            user_id="USER-RISK-001",
             amount=1500.50,
             merchant="Normal Store",
             location="Ravulapalem"
@@ -106,10 +110,10 @@ class TestTransactionService(unittest.TestCase):
 
         saved_transaction = create_transaction(
             self.db,
-            transaction_data
+            transaction_data,
+            "USER-RISK-001"
         )
 
-        # A first-time merchant adds 10 illustrative risk points.
         self.assertEqual(saved_transaction.risk_score, 10)
         self.assertEqual(saved_transaction.risk_level, "LOW")
         self.assertIn(
@@ -120,7 +124,6 @@ class TestTransactionService(unittest.TestCase):
     def test_high_amount_receives_risk_assessment(self):
         transaction_data = TransactionCreate(
             transaction_id=f"TXN-RISK-{uuid4().hex}",
-            user_id="USER-RISK-002",
             amount=100000,
             merchant="Expensive Store",
             location="Ravulapalem"
@@ -128,10 +131,10 @@ class TestTransactionService(unittest.TestCase):
 
         saved_transaction = create_transaction(
             self.db,
-            transaction_data
+            transaction_data,
+            "USER-RISK-002"
         )
 
-        # 25 points for amount + 10 for a new merchant.
         self.assertEqual(saved_transaction.risk_score, 35)
         self.assertEqual(saved_transaction.risk_level, "MEDIUM")
 
@@ -148,7 +151,6 @@ class TestTransactionService(unittest.TestCase):
     def test_five_transactions_within_24_hours_trigger_velocity_rule(self):
         user_id = "USER-VELOCITY-001"
 
-        # Establish five previous transactions for this user.
         for _ in range(5):
             self.add_previous_transaction(
                 user_id=user_id,
@@ -158,7 +160,6 @@ class TestTransactionService(unittest.TestCase):
 
         incoming_transaction = TransactionCreate(
             transaction_id=f"TXN-VELOCITY-{uuid4().hex}",
-            user_id=user_id,
             amount=1000,
             currency="INR",
             merchant="Known Store",
@@ -167,7 +168,8 @@ class TestTransactionService(unittest.TestCase):
 
         saved_transaction = create_transaction(
             self.db,
-            incoming_transaction
+            incoming_transaction,
+            user_id
         )
 
         self.assertEqual(saved_transaction.risk_score, 30)
@@ -177,6 +179,21 @@ class TestTransactionService(unittest.TestCase):
             "High transaction frequency",
             saved_transaction.risk_reasons
         )
+
+    def test_missing_authenticated_user_id_is_rejected(self):
+        transaction_data = TransactionCreate(
+            transaction_id=f"TXN-INVALID-{uuid4().hex}",
+            amount=1000,
+            merchant="Test Store",
+            location="Ravulapalem"
+        )
+
+        with self.assertRaises(ValueError):
+            create_transaction(
+                self.db,
+                transaction_data,
+                ""
+            )
 
 
 if __name__ == "__main__":

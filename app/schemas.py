@@ -6,8 +6,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class TransactionCreate(BaseModel):
+    # Clients cannot provide or override transaction ownership.
+    model_config = ConfigDict(extra="forbid")
+
     transaction_id: str = Field(min_length=1, max_length=100)
-    user_id: str = Field(min_length=1, max_length=100)
     amount: float = Field(gt=0)
     currency: str = Field(default="INR", min_length=3, max_length=3)
     merchant: str = Field(min_length=1, max_length=150)
