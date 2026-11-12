@@ -29,6 +29,7 @@ from app.schemas import (
 )
 from services.transaction_service import create_transaction
 from core.logging_config import configure_logging
+from core.request_middleware import RequestTracingMiddleware
 
 
 load_dotenv()
@@ -50,6 +51,27 @@ app = FastAPI(
     ),
     version=os.getenv("PROJECT_VERSION", "1.0.0")
 )
+
+# Enable request tracing for all incoming requests.
+app.add_middleware(RequestTracingMiddleware)
+
+
+# --------------------------------------------------
+# REQUEST ID HELPER
+# --------------------------------------------------
+
+def get_request_id(request: Request) -> str:
+    return getattr(
+        request.state,
+        "request_id",
+        "unknown"
+    )
+
+
+def get_error_headers(request: Request, existing_headers=None):
+    headers = dict(existing_headers or {})
+    headers["X-Request-ID"] = get_request_id(request)
+    return headers
 
 
 # --------------------------------------------------
@@ -75,7 +97,9 @@ async def http_exception_handler(
     )
 
     logger.warning(
-        "HTTP error | method=%s | path=%s | status=%s | code=%s",
+        "HTTP error | request_id=%s | method=%s | path=%s | "
+        "status=%s | code=%s",
+        get_request_id(request),
         request.method,
         request.url.path,
         exc.status_code,
@@ -92,7 +116,7 @@ async def http_exception_handler(
                 "details": None
             }
         },
-        headers=exc.headers
+        headers=get_error_headers(request, exc.headers)
     )
 
 
@@ -113,7 +137,9 @@ async def starlette_http_exception_handler(
         )
 
     logger.warning(
-        "HTTP error | method=%s | path=%s | status=%s | code=%s",
+        "HTTP error | request_id=%s | method=%s | path=%s | "
+        "status=%s | code=%s",
+        get_request_id(request),
         request.method,
         request.url.path,
         exc.status_code,
@@ -130,7 +156,7 @@ async def starlette_http_exception_handler(
                 "details": None
             }
         },
-        headers=exc.headers
+        headers=get_error_headers(request, exc.headers)
     )
 
 
@@ -149,7 +175,9 @@ async def validation_exception_handler(
     ]
 
     logger.warning(
-        "Request validation failed | method=%s | path=%s | error_count=%s",
+        "Request validation failed | request_id=%s | "
+        "method=%s | path=%s | error_count=%s",
+        get_request_id(request),
         request.method,
         request.url.path,
         len(validation_details)
@@ -164,7 +192,8 @@ async def validation_exception_handler(
                 "message": "The request contains invalid data.",
                 "details": validation_details
             }
-        }
+        },
+        headers=get_error_headers(request)
     )
 
 
@@ -174,7 +203,9 @@ async def unexpected_exception_handler(
     exc: Exception
 ):
     logger.exception(
-        "Unexpected server exception | method=%s | path=%s",
+        "Unexpected server exception | request_id=%s | "
+        "method=%s | path=%s",
+        get_request_id(request),
         request.method,
         request.url.path
     )
@@ -190,7 +221,8 @@ async def unexpected_exception_handler(
                 ),
                 "details": None
             }
-        }
+        },
+        headers=get_error_headers(request)
     )
 
 
