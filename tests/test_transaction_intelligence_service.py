@@ -55,7 +55,8 @@ class TestTransactionIntelligence(unittest.TestCase):
         amount=1000,
         user_id="USER-001",
         currency="INR",
-        merchant="Test Store"
+        merchant="Test Store",
+        location="Ravulapalem"
     ):
         previous_transaction = Transaction(
             transaction_id=transaction_id,
@@ -63,7 +64,7 @@ class TestTransactionIntelligence(unittest.TestCase):
             amount=amount,
             currency=currency,
             merchant=merchant,
-            location="Ravulapalem",
+            location=location,
             timestamp=self.reference_time - timedelta(
                 days=days_ago
             )
@@ -88,7 +89,9 @@ class TestTransactionIntelligence(unittest.TestCase):
         self.assertEqual(result["transactions_30d"], 0)
         self.assertEqual(result["spending_30d"], 0)
         self.assertIsNone(result["average_amount_30d"])
+        self.assertIsNone(result["median_amount_30d"])
         self.assertTrue(result["is_new_merchant"])
+        self.assertFalse(result["is_new_location"])
 
     def test_transaction_within_24_hours(self):
         self.add_previous_transaction(
@@ -136,6 +139,7 @@ class TestTransactionIntelligence(unittest.TestCase):
         self.assertEqual(result["transactions_30d"], 0)
         self.assertEqual(result["spending_30d"], 0)
         self.assertIsNone(result["average_amount_30d"])
+        self.assertIsNone(result["median_amount_30d"])
 
     def test_different_users_are_separated(self):
         self.add_previous_transaction(
@@ -221,6 +225,60 @@ class TestTransactionIntelligence(unittest.TestCase):
 
         self.assertEqual(result["transactions_30d"], 0)
         self.assertEqual(result["spending_30d"], 0)
+
+    def test_median_amount_calculation(self):
+        self.add_previous_transaction(
+            "HISTORY-012", 2, amount=1000
+        )
+
+        self.add_previous_transaction(
+            "HISTORY-013", 3, amount=3000
+        )
+
+        self.add_previous_transaction(
+            "HISTORY-014", 4, amount=50000
+        )
+
+        result = self.analyse()
+
+        self.assertEqual(result["median_amount_30d"], 3000)
+
+    def test_existing_location_detection(self):
+        self.add_previous_transaction(
+            "HISTORY-015",
+            2,
+            location="Ravulapalem"
+        )
+
+        result = self.analyse()
+
+        self.assertFalse(result["is_new_location"])
+
+    def test_unfamiliar_location_detection(self):
+        self.add_previous_transaction(
+            "HISTORY-016",
+            2,
+            location="Ravulapalem"
+        )
+
+        self.incoming_transaction.location = "Vijayawada"
+
+        result = self.analyse()
+
+        self.assertTrue(result["is_new_location"])
+
+    def test_location_detection_ignores_case_and_whitespace(self):
+        self.add_previous_transaction(
+            "HISTORY-017",
+            2,
+            location="Ravulapalem"
+        )
+
+        self.incoming_transaction.location = "  RAVULAPALEM  "
+
+        result = self.analyse()
+
+        self.assertFalse(result["is_new_location"])
 
 
 if __name__ == "__main__":

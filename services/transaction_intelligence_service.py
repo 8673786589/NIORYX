@@ -1,9 +1,25 @@
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
+from statistics import median
 
 from sqlalchemy.orm import Session
 
 from models.transaction import Transaction
+
+
+def _normalise_timestamp(value):
+    """Normalise timestamps to UTC for consistent comparisons."""
+
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+
+    return value.astimezone(timezone.utc)
+
+
+def _normalise_text(value):
+    """Normalise merchant and location names for comparison."""
+
+    return value.strip().casefold()
 
 
 def get_transaction_intelligence(
@@ -16,19 +32,12 @@ def get_transaction_intelligence(
     Spending and velocity use 24-hour, 7-day and
     30-day windows.
 
-    Merchant recognition uses all available history.
+    Merchant and location recognition use all available history.
 
-    The incoming transaction is excluded from history.
+    The incoming transaction is excluded from historical analysis.
     """
 
-    reference_time = transaction.timestamp
-
-    if reference_time.tzinfo is None:
-        reference_time = reference_time.replace(
-            tzinfo=timezone.utc
-        )
-
-    reference_time = reference_time.astimezone(timezone.utc)
+    reference_time = _normalise_timestamp(transaction.timestamp)
 
     cutoff_24h = reference_time - timedelta(hours=24)
     cutoff_7d = reference_time - timedelta(days=7)
@@ -49,15 +58,7 @@ def get_transaction_intelligence(
     transactions_30d = []
 
     for previous in historical_transactions:
-
-        previous_time = previous.timestamp
-
-        if previous_time.tzinfo is None:
-            previous_time = previous_time.replace(
-                tzinfo=timezone.utc
-            )
-
-        previous_time = previous_time.astimezone(timezone.utc)
+        previous_time = _normalise_timestamp(previous.timestamp)
 
         if previous_time >= cutoff_30d:
             transactions_30d.append(previous)
@@ -80,25 +81,48 @@ def get_transaction_intelligence(
         item.amount for item in transactions_30d
     )
 
+    amounts_30d = [
+        item.amount for item in transactions_30d
+    ]
+
     average_amount_30d = (
-        spending_30d / len(transactions_30d)
-        if transactions_30d
+        spending_30d / len(amounts_30d)
+        if amounts_30d
         else None
     )
 
-    # Merchant recognition uses the user's entire
-    # available previous transaction history.
+    median_amount_30d = (
+        median(amounts_30d)
+        if amounts_30d
+        else None
+    )
+
     known_merchants = {
-        item.merchant.casefold()
+        _normalise_text(item.merchant)
         for item in historical_transactions
     }
 
+    known_locations = {
+        _normalise_text(item.location)
+        for item in historical_transactions
+    }
+
+    incoming_merchant = _normalise_text(transaction.merchant)
+    incoming_location = _normalise_text(transaction.location)
+
     is_new_merchant = (
-        transaction.merchant.casefold()
-        not in known_merchants
+        incoming_merchant not in known_merchants
+    )
+
+    is_new_location = (
+        bool(historical_transactions)
+        and incoming_location not in known_locations
     )
 
     return {
+        "historical_transaction_count": len(
+            historical_transactions
+        ),
         "transactions_24h": len(transactions_24h),
         "transactions_7d": len(transactions_7d),
         "transactions_30d": len(transactions_30d),
@@ -106,5 +130,7 @@ def get_transaction_intelligence(
         "spending_7d": spending_7d,
         "spending_30d": spending_30d,
         "average_amount_30d": average_amount_30d,
-        "is_new_merchant": is_new_merchant
+        "median_amount_30d": median_amount_30d,
+        "is_new_merchant": is_new_merchant,
+        "is_new_location": is_new_location
     }

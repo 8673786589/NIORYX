@@ -31,25 +31,28 @@ def create_transaction(
         new_transaction
     )
 
-    # Step 2: Calculate the initial risk assessment.
+    # Step 2: Calculate the risk assessment.
     risk_assessment = calculate_risk_score(
         transaction=new_transaction,
-        recent_transaction_count=intelligence[
-            "transactions_24h"
-        ],
-        average_amount=intelligence[
-            "average_amount_30d"
-        ],
-        is_new_merchant=intelligence[
-            "is_new_merchant"
+        recent_transaction_count=intelligence["transactions_24h"],
+        average_amount=intelligence["average_amount_30d"],
+        median_amount=intelligence["median_amount_30d"],
+        is_new_merchant=intelligence["is_new_merchant"],
+        is_new_location=intelligence["is_new_location"],
+        historical_transaction_count=intelligence[
+            "historical_transaction_count"
         ],
         location_mismatch=False
     )
 
-    # Step 3: Attach the assessment to the transaction.
+    # Step 3: Save the complete risk assessment.
     new_transaction.risk_score = risk_assessment["risk_score"]
     new_transaction.risk_level = risk_assessment["risk_level"]
     new_transaction.risk_reasons = risk_assessment["reasons"]
+    new_transaction.risk_factors = risk_assessment["risk_factors"]
+    new_transaction.risk_engine_version = (
+        risk_assessment["engine_version"]
+    )
 
     # Step 4: Save transaction and assessment together.
     try:

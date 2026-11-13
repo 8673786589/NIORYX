@@ -35,6 +35,10 @@ class TransactionResponse(BaseModel):
     risk_level: str | None = None
     risk_reasons: list[str] | None = None
 
+    # Fraud assessment audit fields
+    risk_factors: list[dict[str, Any]] | None = None
+    risk_engine_version: str | None = None
+
 
 class TransactionPaginatedResponse(BaseModel):
     page: int = Field(ge=1)

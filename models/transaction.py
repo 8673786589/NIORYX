@@ -25,3 +25,7 @@ class Transaction(base):
     risk_score = Column(Integer, nullable=True)
     risk_level = Column(String(20), nullable=True)
     risk_reasons = Column(JSON, nullable=True)
+
+    # Fraud assessment audit fields
+    risk_factors = Column(JSON, nullable=True)
+    risk_engine_version = Column(String(20), nullable=True)
