@@ -13,3 +13,4 @@ psycopg[binary]
 pwdlib[argon2]
 PyJWT
 email-validator
+resend==2.53.2
