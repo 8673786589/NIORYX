@@ -2,6 +2,7 @@
 import unittest
 from uuid import uuid4
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -40,6 +41,15 @@ class TestTransactionAPI(unittest.TestCase):
                 db.close()
 
         app.dependency_overrides[get_db] = override_get_db
+
+        # Prevent tests from sending real emails through Resend.
+        email_patcher = patch(
+            "auth.routes.send_email",
+            return_value="test-email-id"
+        )
+        email_patcher.start()
+        self.addCleanup(email_patcher.stop)
+
         self.client = TestClient(app)
 
     def tearDown(self):

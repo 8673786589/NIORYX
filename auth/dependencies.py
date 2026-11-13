@@ -25,7 +25,8 @@ def get_current_user(
 ) -> User:
     """
     Identify the account associated with a valid JWT.
-    Reject missing, invalid, expired, or inactive accounts.
+
+    Reject missing, invalid, expired, outdated, or inactive accounts.
     """
 
     unauthorized = HTTPException(
@@ -39,9 +40,18 @@ def get_current_user(
 
     try:
         payload = decode_access_token(credentials.credentials)
+
         user_id = payload.get("sub")
+        token_version = payload.get("ver")
 
         if not isinstance(user_id, str) or not user_id.strip():
+            raise unauthorized
+
+        if (
+            isinstance(token_version, bool)
+            or not isinstance(token_version, int)
+            or token_version < 0
+        ):
             raise unauthorized
 
     except jwt.InvalidTokenError:
@@ -54,6 +64,13 @@ def get_current_user(
     )
 
     if user is None or not user.is_active:
+        raise unauthorized
+
+    if token_version != user.token_version:
+        logger.info(
+            "Rejected outdated authentication token | user_id=%s",
+            user.user_id
+        )
         raise unauthorized
 
     return user

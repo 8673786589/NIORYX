@@ -49,14 +49,25 @@ def verify_password(
 
 def create_access_token(
     subject: str,
-    expires_delta: timedelta | None = None
+    expires_delta: timedelta | None = None,
+    token_version: int = 0
 ) -> str:
     """
     Create a signed JWT access token for an authenticated user.
+
+    The token version allows NIORYX to invalidate existing sessions
+    when an account's password or security credentials change.
     """
 
     if not subject or not subject.strip():
         raise ValueError("Token subject cannot be empty.")
+
+    if (
+        isinstance(token_version, bool)
+        or not isinstance(token_version, int)
+        or token_version < 0
+    ):
+        raise ValueError("Token version must be a non-negative integer.")
 
     now = datetime.now(timezone.utc)
 
@@ -65,12 +76,16 @@ def create_access_token(
             minutes=ACCESS_TOKEN_EXPIRE_MINUTES
         )
 
+    if expires_delta.total_seconds() <= 0:
+        raise ValueError("Token expiration must be in the future.")
+
     expire = now + expires_delta
 
     payload = {
         "sub": subject,
         "iat": now,
-        "exp": expire
+        "exp": expire,
+        "ver": token_version
     }
 
     token = jwt.encode(
@@ -84,7 +99,7 @@ def create_access_token(
 
 def decode_access_token(token: str) -> dict:
     """
-    Verify a JWT signature and expiration.
+    Verify a JWT signature, required claims, and expiration.
     Invalid or expired tokens raise a PyJWT exception.
     """
 
@@ -93,7 +108,7 @@ def decode_access_token(token: str) -> dict:
         SECRET_KEY,
         algorithms=[ALGORITHM],
         options={
-            "require": ["sub", "iat", "exp"]
+            "require": ["sub", "iat", "exp", "ver"]
         }
     )
 
