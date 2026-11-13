@@ -11,6 +11,7 @@ from database.connection import base, DATABASE_URL
 # Import all database models so Alembic can detect their tables.
 from models.transaction import Transaction
 from models.user import User
+from models.account_action_token import AccountActionToken
 
 
 load_dotenv()
