@@ -8,6 +8,7 @@ from typing import Iterable
 
 from sqlalchemy import case, delete
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from models.login_attempt import LoginAttempt
@@ -120,7 +121,13 @@ def _record_failure_atomic(
 
     cutoff = now - timedelta(seconds=WINDOW_SECONDS)
 
-    insert_statement = sqlite_insert(LoginAttempt).values(
+    insert_factory = (
+        pg_insert
+        if db.get_bind().dialect.name == "postgresql"
+        else sqlite_insert
+    )
+
+    insert_statement = insert_factory(LoginAttempt).values(
         attempt_id=secrets.token_hex(16),
         key_hash=key_hash,
         window_started_at=now,
