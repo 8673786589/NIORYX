@@ -10,6 +10,18 @@ services:
         fromDatabase:
           name: nioryx-db
           property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: PROJECT_NAME
+        value: NIORYX
+      - key: PROJECT_OWNER
+        value: Vinay Konda Reddy Goluguri
+      - key: PROJECT_VERSION
+        value: 1.0.0
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "False"
 
 databases:
   - name: nioryx-db
