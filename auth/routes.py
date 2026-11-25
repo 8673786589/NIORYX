@@ -193,11 +193,12 @@ def register_user(
 
         db.commit()
 
-    except (EmailServiceError, AccountURLConfigurationError):
+    except (EmailServiceError, AccountURLConfigurationError) as exc:
         db.rollback()
 
         logger.error(
-            "Registration email delivery or URL configuration failed."
+            "Registration email delivery or URL configuration failed | error_type=%s",
+            type(exc).__name__,
         )
 
         raise HTTPException(
