@@ -1,5 +1,6 @@
 
 import unittest
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from unittest.mock import patch
 
@@ -10,6 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from main import app
 from database.connection import base, get_db
+from models.user import User
 
 
 class TestRequestTracingMiddleware(unittest.TestCase):
@@ -18,13 +20,13 @@ class TestRequestTracingMiddleware(unittest.TestCase):
         self.engine = create_engine(
             "sqlite://",
             connect_args={"check_same_thread": False},
-            poolclass=StaticPool
+            poolclass=StaticPool,
         )
 
         self.TestSessionLocal = sessionmaker(
             bind=self.engine,
             autoflush=False,
-            autocommit=False
+            autocommit=False,
         )
 
         base.metadata.create_all(bind=self.engine)
@@ -41,7 +43,7 @@ class TestRequestTracingMiddleware(unittest.TestCase):
         # Prevent tests from sending real emails through Resend.
         email_patcher = patch(
             "auth.routes.send_email",
-            return_value="test-email-id"
+            return_value="test-email-id",
         )
         email_patcher.start()
         self.addCleanup(email_patcher.stop)
@@ -56,23 +58,41 @@ class TestRequestTracingMiddleware(unittest.TestCase):
             "/auth/register",
             json={
                 "email": self.email,
-                "password": self.password
-            }
+                "password": self.password,
+            },
         )
 
         if register_response.status_code != 201:
-            raise RuntimeError("Unable to create middleware test account.")
+            raise RuntimeError(
+                "Unable to create middleware test account."
+            )
+
+        # Verify this test account in the isolated test database.
+        db = self.TestSessionLocal()
+        try:
+            user = (
+                db.query(User)
+                .filter_by(email=self.email)
+                .one()
+            )
+            user.email_verified = True
+            user.email_verified_at = datetime.now(timezone.utc)
+            db.commit()
+        finally:
+            db.close()
 
         login_response = self.client.post(
             "/auth/login",
             json={
                 "email": self.email,
-                "password": self.password
-            }
+                "password": self.password,
+            },
         )
 
         if login_response.status_code != 200:
-            raise RuntimeError("Unable to authenticate middleware test account.")
+            raise RuntimeError(
+                "Unable to authenticate middleware test account."
+            )
 
         self.auth_headers = {
             "Authorization": (
@@ -81,6 +101,7 @@ class TestRequestTracingMiddleware(unittest.TestCase):
         }
 
     def tearDown(self):
+        self.client.close()
         app.dependency_overrides.clear()
         base.metadata.drop_all(bind=self.engine)
         self.engine.dispose()
@@ -110,7 +131,7 @@ class TestRequestTracingMiddleware(unittest.TestCase):
     def test_validation_error_receives_request_id(self):
         response = self.client.get(
             "/transactions?page=0",
-            headers=self.auth_headers
+            headers=self.auth_headers,
         )
 
         self.assertEqual(response.status_code, 422)

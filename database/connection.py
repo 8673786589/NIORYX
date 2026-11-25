@@ -32,6 +32,9 @@ SessionLocal = sessionmaker(
 
 base = declarative_base()
 
+# Shared SQLAlchemy Base for all NIORYX models.
+Base = base
+
 
 def create_tables():
     base.metadata.create_all(bind=engine)

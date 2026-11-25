@@ -1,5 +1,6 @@
 
 import re
+from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import Mock
 
@@ -73,6 +74,20 @@ def client(monkeypatch, email_outbox):
     test_engine.dispose()
 
 
+def mark_user_email_verified(email):
+    """Verify a test account directly in the isolated test database."""
+    db_override = app.dependency_overrides[get_db]
+    db = next(db_override())
+
+    try:
+        user = db.query(User).filter_by(email=email).one()
+        user.email_verified = True
+        user.email_verified_at = datetime.now(timezone.utc)
+        db.commit()
+    finally:
+        db.close()
+
+
 def extract_verification_token(email_outbox):
     """Extract the test token from the mocked verification email."""
     assert email_outbox
@@ -123,16 +138,31 @@ def test_registration_creates_unverified_analyst_account(client):
 
     assert response.status_code == 201
 
-    with TestClient(app) as test_client:
-        account_response = test_client.post(
-            "/auth/login",
-            json={
-                "email": "analyst@example.com",
-                "password": "StrongPassword123!",
-            },
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "analyst@example.com",
+            "password": "StrongPassword123!",
+        },
+    )
+
+    assert login_response.status_code == 403
+
+    db_override = app.dependency_overrides[get_db]
+    db = next(db_override())
+
+    try:
+        user = (
+            db.query(User)
+            .filter_by(email="analyst@example.com")
+            .one()
         )
 
-    assert account_response.status_code == 200
+        assert user.role == "analyst"
+        assert user.email_verified is False
+        assert user.email_verified_at is None
+    finally:
+        db.close()
 
 
 def test_registration_stores_only_token_hash(client, email_outbox):
@@ -171,7 +201,6 @@ def test_registration_stores_only_token_hash(client, email_outbox):
 
         assert token_record.token_hash == hash_action_token(raw_token)
         assert token_record.token_hash != raw_token
-
     finally:
         db.close()
 
@@ -202,13 +231,17 @@ def test_weak_password_is_rejected(client):
 
 
 def test_login_returns_access_token(client):
-    client.post(
+    registration_response = client.post(
         "/auth/register",
         json={
             "email": "analyst@example.com",
             "password": "StrongPassword123!",
         },
     )
+
+    assert registration_response.status_code == 201
+
+    mark_user_email_verified("analyst@example.com")
 
     response = client.post(
         "/auth/login",
@@ -245,13 +278,17 @@ def test_account_endpoint_requires_authentication(client):
 
 
 def test_authenticated_user_can_access_account(client):
-    client.post(
+    registration_response = client.post(
         "/auth/register",
         json={
             "email": "analyst@example.com",
             "password": "StrongPassword123!",
         },
     )
+
+    assert registration_response.status_code == 201
+
+    mark_user_email_verified("analyst@example.com")
 
     login_response = client.post(
         "/auth/login",
@@ -260,6 +297,8 @@ def test_authenticated_user_can_access_account(client):
             "password": "StrongPassword123!",
         },
     )
+
+    assert login_response.status_code == 200
 
     token = login_response.json()["access_token"]
 
@@ -307,7 +346,6 @@ def test_email_verification_successfully_activates_account(
 
         assert user.email_verified is True
         assert user.email_verified_at is not None
-
     finally:
         db.close()
 
@@ -382,6 +420,5 @@ def test_registration_rolls_back_when_email_delivery_fails(
         )
 
         assert user is None
-
     finally:
         db.close()

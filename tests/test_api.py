@@ -67,24 +67,48 @@ class TestTransactionAPI(unittest.TestCase):
                 json={"email": email, "password": password}
             )
             self.assertEqual(response.status_code, 201)
-        else:
-            db = self.TestSessionLocal()
-            user = User(
-                email=email,
-                password_hash=hash_password(password),
-                role=role,
-                is_active=True
+
+        # Test accounts are verified directly in the isolated test DB.
+        # This does not bypass verification in the production application.
+        db = self.TestSessionLocal()
+
+        try:
+            user = (
+                db.query(User)
+                .filter(User.email == email)
+                .first()
             )
-            db.add(user)
+
+            if role != "analyst":
+                user = User(
+                    email=email,
+                    password_hash=hash_password(password),
+                    role=role,
+                    is_active=True,
+                    email_verified=True,
+                    email_verified_at=datetime.now(timezone.utc),
+                )
+                db.add(user)
+
+            self.assertIsNotNone(user)
+
+            user.email_verified = True
+            user.email_verified_at = datetime.now(timezone.utc)
+
             db.commit()
-            db.refresh(user)
+
+        finally:
             db.close()
 
         login_response = self.client.post(
             "/auth/login",
             json={"email": email, "password": password}
         )
-        self.assertEqual(login_response.status_code, 200)
+        self.assertEqual(
+            login_response.status_code,
+            200,
+            msg=f"Test account login failed: {login_response.text}"
+        )
 
         token = login_response.json()["access_token"]
 

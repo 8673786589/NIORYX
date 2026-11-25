@@ -3,6 +3,8 @@ from typing import Literal
 import math
 import os
 import logging
+from database.feature_initialization import initialize_feature_tables
+from app.application_router import application_router
 
 from dotenv import load_dotenv
 from fastapi import (
@@ -52,6 +54,9 @@ app = FastAPI(
 
 app.add_middleware(RequestTracingMiddleware)
 app.include_router(auth_router)
+@app.on_event("startup")
+def initialize_nioryx_database():
+    initialize_feature_tables()
 
 
 # --------------------------------------------------
@@ -461,3 +466,6 @@ def add_transaction_v1(
 
 
 app.include_router(api_v1_router)
+
+# Register all NIORYX feature APIs.
+app.include_router(application_router)

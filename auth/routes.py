@@ -666,6 +666,11 @@ def login_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    if not user.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email address before signing in.",
+        )
     access_token = create_access_token(
         subject=user.user_id,
         expires_delta=timedelta(

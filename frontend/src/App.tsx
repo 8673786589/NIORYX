@@ -4,16 +4,41 @@ import { Line, OrbitControls, Stars, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
 import { AnimatePresence, motion, useReducedMotion, type Variants } from 'framer-motion'
 import {
-  Activity, AlertTriangle, ArrowUpRight, Bell, BrainCircuit,
-  ChevronDown, CircleDollarSign, Clock3, Database, Download,
-  Eye, FileSearch, Fingerprint, Globe2, LayoutDashboard,
-  LockKeyhole, MapPin, Menu, Network, RefreshCw, Search,
-  ShieldAlert, Wallet, X, Zap, FileText,
-  MoreHorizontal, ShieldCheck, ArrowRight, CheckCircle2
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  Bell,
+  BrainCircuit,
+  ChevronDown,
+  CircleDollarSign,
+  Clock3,
+  Database,
+  Download,
+  Eye,
+  FileSearch,
+  Fingerprint,
+  Globe2,
+  LayoutDashboard,
+  LockKeyhole,
+  MapPin,
+  Menu,
+  Network,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Wallet,
+  X,
+  Zap,
+  FileText,
+  MoreHorizontal,
+  ArrowRight,
+  CheckCircle2
 } from 'lucide-react'
 import './App.css'
 
 type Risk = 'Low' | 'Medium' | 'High' | 'Critical'
+
 
 type Transaction = {
   id: string
@@ -26,16 +51,6 @@ type Transaction = {
   score: number
 }
 
-const transactions: Transaction[] = [
-  { id: 'NX-84921-AX', merchant: 'Nexora Digital', category: 'Card-not-present', amount: 24890, location: 'Singapore', time: '09:42:18', risk: 'Critical', score: 98 },
-  { id: 'NX-84920-BQ', merchant: 'Vertex Commerce', category: 'Account takeover', amount: 12450, location: 'London, UK', time: '09:39:52', risk: 'High', score: 91 },
-  { id: 'NX-84919-CR', merchant: 'Atlas Exchange', category: 'Unusual velocity', amount: 8920, location: 'Dubai, UAE', time: '09:36:07', risk: 'High', score: 87 },
-  { id: 'NX-84918-DM', merchant: 'Meridian Retail', category: 'Standard purchase', amount: 2499, location: 'Hyderabad, IN', time: '09:32:41', risk: 'Low', score: 12 },
-  { id: 'NX-84917-EF', merchant: 'Orion Transfers', category: 'Cross-border transfer', amount: 76500, location: 'Frankfurt, DE', time: '09:28:16', risk: 'Medium', score: 64 },
-  { id: 'NX-84916-FG', merchant: 'Nova Wallet', category: 'Wallet transfer', amount: 9900, location: 'Mumbai, IN', time: '09:24:03', risk: 'Medium', score: 58 },
-  { id: 'NX-84915-GH', merchant: 'Crestline Pay', category: 'Repeated attempts', amount: 53100, location: 'Singapore', time: '09:20:39', risk: 'Critical', score: 96 },
-  { id: 'NX-84914-HJ', merchant: 'Aster Market', category: 'Standard purchase', amount: 1800, location: 'Chennai, IN', time: '09:16:12', risk: 'Low', score: 8 },
-]
 
 const navItems = [
   { name: 'Overview', icon: LayoutDashboard, group: 'WORKSPACE' },
@@ -130,71 +145,63 @@ function NMark({ size = 72, animated = false }: { size?: number; animated?: bool
 
 /* ---------------- GOLD CURSOR ---------------- */
 
+
 function GoldenCursor() {
   const [pos, setPos] = useState({ x: -100, y: -100 })
   const [visible, setVisible] = useState(false)
-  const [sparks, setSparks] = useState<{ id: number; x: number; y: number }[]>([])
-  const counter = useRef(0)
 
   useEffect(() => {
-    const move = (e: MouseEvent) => {
-      setPos({ x: e.clientX, y: e.clientY })
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return
+
+      setPos({ x: event.clientX, y: event.clientY })
       setVisible(true)
-      const id = ++counter.current
-      setSparks(old => [...old.slice(-10), { id, x: e.clientX, y: e.clientY }])
     }
 
-    const leave = () => setVisible(false)
+    const handlePointerLeave = () => setVisible(false)
 
-    window.addEventListener('mousemove', move)
-    document.addEventListener('mouseleave', leave)
+    window.addEventListener('pointermove', handlePointerMove)
+    document.addEventListener('mouseleave', handlePointerLeave)
 
     return () => {
-      window.removeEventListener('mousemove', move)
-      document.removeEventListener('mouseleave', leave)
+      window.removeEventListener('pointermove', handlePointerMove)
+      document.removeEventListener('mouseleave', handlePointerLeave)
     }
   }, [])
 
-  useEffect(() => {
-    if (!sparks.length) return
-    const timer = window.setTimeout(() => setSparks(old => old.slice(1)), 380)
-    return () => window.clearTimeout(timer)
-  }, [sparks])
-
   return (
-    <div className="cursor-layer" aria-hidden="true">
-      {sparks.map((spark, i) => (
-        <i
-          key={spark.id}
-          className="cursor-spark"
-          style={{
-            left: spark.x,
-            top: spark.y,
-            opacity: ((i + 1) / sparks.length) * 0.65,
-          }}
-        />
-      ))}
-
-      <svg
-        className={`gold-cursor ${visible ? 'visible' : ''}`}
-        style={{ left: pos.x, top: pos.y }}
-        width="18"
-        height="24"
-        viewBox="0 0 18 24"
-      >
-        <path
-          d="M1 1 L1 19 L5.8 14.5 L9 22 L12 20.5 L8.8 13.4 L16 13 Z"
-          fill="#e5c477"
-          stroke="#fff0bd"
-          strokeWidth=".8"
-          strokeLinejoin="round"
-        />
-      </svg>
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'fixed',
+        left: pos.x,
+        top: pos.y,
+        width: 22,
+        height: 22,
+        border: '1px solid rgba(214, 179, 106, 0.85)',
+        borderRadius: '50%',
+        transform: 'translate(-50%, -50%)',
+        pointerEvents: 'none',
+        zIndex: 9999,
+        opacity: visible ? 1 : 0,
+        transition: 'opacity 0.15s ease',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          width: 4,
+          height: 4,
+          borderRadius: '50%',
+          background: '#d6b36a',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+        }}
+      />
     </div>
   )
 }
-
-
 
 /* ---------------- NIORYX: 3D INTELLIGENCE UNIVERSE ---------------- */
 
@@ -637,35 +644,49 @@ function ObserverFigure() {
   )
 }
 
+
 /* ---------------- CINEMATIC INTRO — NIORYX SYSTEM AWAKENING ---------------- */
 function Intro({ onEnter }: { onEnter: () => void }) {
-  const [phase, setPhase] = useState(0)
+  const reducedMotion = useReducedMotion()
+  const [phase, setPhase] = useState(() => (reducedMotion ? 5 : 0))
   const [about, setAbout] = useState(false)
   const [soundOn, setSoundOn] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  const reducedMotion = useReducedMotion()
 
   const stopAmbient = () => {
     const audio = audioRef.current
-    if (audio) { audio.pause(); audio.currentTime = 0 }
+    if (audio) {
+      audio.pause()
+      audio.currentTime = 0
+    }
     setSoundOn(false)
   }
 
   const startAmbient = async () => {
     const audio = audioRef.current
     if (!audio) return
-    if (!audio.paused) { stopAmbient(); return }
+
+    if (!audio.paused) {
+      stopAmbient()
+      return
+    }
+
     try {
       audio.volume = 0
       await audio.play()
       setSoundOn(true)
+
       const started = performance.now()
+
       const fade = (now: number) => {
         if (!audioRef.current || audio.paused) return
+
         const p = Math.min(1, (now - started) / 1400)
         audio.volume = 0.72 * p
+
         if (p < 1) requestAnimationFrame(fade)
       }
+
       requestAnimationFrame(fade)
     } catch (error) {
       console.error('NIORYX intro soundtrack could not start:', error)
@@ -674,7 +695,8 @@ function Intro({ onEnter }: { onEnter: () => void }) {
   }
 
   useEffect(() => {
-    if (reducedMotion) { setPhase(5); return }
+    if (reducedMotion) return
+
     const timers = [
       window.setTimeout(() => setPhase(1), 350),
       window.setTimeout(() => setPhase(2), 1100),
@@ -682,20 +704,32 @@ function Intro({ onEnter }: { onEnter: () => void }) {
       window.setTimeout(() => setPhase(4), 2950),
       window.setTimeout(() => setPhase(5), 3900),
     ]
+
     return () => timers.forEach(clearTimeout)
   }, [reducedMotion])
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && about) setAbout(false)
-      else if (event.key === 'Enter' && phase >= 5 && !about) { stopAmbient(); onEnter() }
+      if (event.key === 'Escape' && about) {
+        setAbout(false)
+      } else if (event.key === 'Enter' && phase >= 5 && !about) {
+        stopAmbient()
+        onEnter()
+      }
     }
+
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [phase, about, onEnter])
 
   return (
-    <motion.main className="intro-screen observer-intro nx-awakening" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.025, filter: 'blur(16px)' }} transition={{ duration: 1.05, ease: [0.7, 0, 0.2, 1] }}>
+    <motion.main
+      className="intro-screen observer-intro nx-awakening"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, scale: 1.025, filter: 'blur(16px)' }}
+      transition={{ duration: 1.05, ease: [0.7, 0, 0.2, 1] }}
+    >
       <audio ref={audioRef} src="/audio/nioryx-intro.wav" preload="auto" />
       <div className="nx-awakening-grid" />
       <div className="nx-awakening-vignette" />
@@ -705,61 +739,217 @@ function Intro({ onEnter }: { onEnter: () => void }) {
       <div className="nx-awakening-orbit nx-orbit-c" />
 
       <header className="nx-awakening-header">
-        <div className="nx-header-brand"><NMark size={42} animated /><span>AVYRNEX LABS <b>／</b> PROJECT 001</span></div>
-        <div className="nx-header-state"><i /> SYSTEM ONLINE <span>·</span> EXPLAINABLE FRAUD INTELLIGENCE</div>
+        <div className="nx-header-brand">
+          <NMark size={42} animated />
+          <span>AVYRNEX LABS <b>Ⅰ</b> PROJECT 001</span>
+        </div>
+        <div className="nx-header-state">
+          <i /> SYSTEM ONLINE <span>·</span> EXPLAINABLE FRAUD INTELLIGENCE
+        </div>
       </header>
 
       <section className="nx-awakening-stage" aria-label="NIORYX system introduction">
         <div className="nx-stage-copy">
-          <motion.div className="nx-pretitle" initial={{ opacity: 0, x: -30 }} animate={{ opacity: phase >= 1 ? 1 : 0, x: phase >= 1 ? 0 : -30 }} transition={{ duration: .8 }}>
-            <span className="nx-pretitle-index">01 / PERCEPTION</span><i /> AN INTELLIGENCE BEYOND THE OBVIOUS
+          <motion.div
+            className="nx-pretitle"
+            initial={{ opacity: 0, x: -30 }}
+            animate={{
+              opacity: phase >= 1 ? 1 : 0,
+              x: phase >= 1 ? 0 : -30,
+            }}
+            transition={{ duration: 0.8 }}
+          >
+            <span className="nx-pretitle-index">01 / PERCEPTION</span>
+            <i /> AN INTELLIGENCE BEYOND THE OBVIOUS
           </motion.div>
-          <motion.div className="nx-title-lockup" initial={{ opacity: 0, y: 38, filter: 'blur(18px)' }} animate={{ opacity: phase >= 2 ? 1 : 0, y: phase >= 2 ? 0 : 38, filter: phase >= 2 ? 'blur(0px)' : 'blur(18px)' }} transition={{ duration: 1.1, ease: [0.16, 1, .3, 1] }}>
-            <div className="nx-title-overline">AUTONOMOUS SIGNAL ANALYSIS <span>／ NX-001</span></div>
-            <h1>NIORYX<span className="nx-title-period">.</span></h1>
+
+          <motion.div
+            className="nx-title-lockup"
+            initial={{ opacity: 0, y: 38, filter: 'blur(18px)' }}
+            animate={{
+              opacity: phase >= 2 ? 1 : 0,
+              y: phase >= 2 ? 0 : 38,
+              filter: phase >= 2 ? 'blur(0px)' : 'blur(18px)',
+            }}
+            transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <div className="nx-title-overline">
+              AUTONOMOUS SIGNAL ANALYSIS <span>Ⅰ NX-001</span>
+            </div>
+            <h1>
+              NIORYX<span className="nx-title-period">.</span>
+            </h1>
             <div className="nx-title-underline"><i /></div>
           </motion.div>
-          <motion.p className="nx-awakening-description" initial={{ opacity: 0, y: 18 }} animate={{ opacity: phase >= 3 ? 1 : 0, y: phase >= 3 ? 0 : 18 }} transition={{ duration: .8 }}>
-            Beyond detecting suspicious activity.<br />Understand the signals. Reveal the connections.<br /><strong>Make every decision explainable.</strong>
+
+          <motion.p
+            className="nx-awakening-description"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{
+              opacity: phase >= 3 ? 1 : 0,
+              y: phase >= 3 ? 0 : 18,
+            }}
+            transition={{ duration: 0.8 }}
+          >
+            Beyond detecting suspicious activity.<br />
+            Understand the signals. Reveal the connections.<br />
+            <strong>Make every decision explainable.</strong>
           </motion.p>
-          <motion.div className="nx-system-readout" initial={{ opacity: 0 }} animate={{ opacity: phase >= 4 ? 1 : 0 }} transition={{ duration: .7 }}>
+
+          <motion.div
+            className="nx-system-readout"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: phase >= 4 ? 1 : 0 }}
+            transition={{ duration: 0.7 }}
+          >
             <div><span>CORE</span><b>EXPLAINABLE INTELLIGENCE</b></div>
             <div><span>MODE</span><b>HUMAN-LED / AI-POWERED</b></div>
-            <div><span>STATUS</span><b className="nx-live-text">READY FOR INPUT</b></div>
+            <div>
+              <span>STATUS</span>
+              <b className="nx-live-text">READY FOR INPUT</b>
+            </div>
           </motion.div>
+
           <AnimatePresence>
-            {phase >= 5 && <motion.div className="nx-awakening-actions" initial={{ opacity: 0, y: 24, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: 10 }} transition={{ duration: .8 }}>
-              <motion.button className="nx-enter-button" whileHover={{ scale: 1.025, x: 5 }} whileTap={{ scale: .975 }} onClick={() => { stopAmbient(); onEnter() }}><span>INITIALIZE WORKSPACE</span><b>↗</b></motion.button>
-              <button className="nx-vision-button" onClick={() => setAbout(true)}>EXPLORE THE VISION <span>＋</span></button>
-            </motion.div>}
+            {phase >= 5 && (
+              <motion.div
+                className="nx-awakening-actions"
+                initial={{ opacity: 0, y: 24, filter: 'blur(8px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                exit={{ opacity: 0, y: 10 }}
+                transition={{ duration: 0.8 }}
+              >
+                <motion.button
+                  className="nx-enter-button"
+                  whileHover={{ scale: 1.025, x: 5 }}
+                  whileTap={{ scale: 0.975 }}
+                  onClick={() => {
+                    stopAmbient()
+                    onEnter()
+                  }}
+                >
+                  <span>INITIALIZE WORKSPACE</span>
+                  <b>↗</b>
+                </motion.button>
+
+                <button
+                  className="nx-vision-button"
+                  onClick={() => setAbout(true)}
+                >
+                  EXPLORE THE VISION <span>＋</span>
+                </button>
+              </motion.div>
+            )}
           </AnimatePresence>
         </div>
 
-        <motion.div className="nx-observer-chamber" initial={{ opacity: 0, scale: .88, x: 80 }} animate={{ opacity: phase >= 1 ? 1 : 0, scale: phase >= 1 ? 1 : .88, x: phase >= 1 ? 0 : 80 }} transition={{ duration: 1.5, ease: [.16, 1, .3, 1] }}>
-          <div className="nx-chamber-label nx-chamber-label-top"><span>ENTITY 001</span><b>THE OBSERVER</b></div>
-          <div className="nx-chamber-core"><div className="nx-core-crosshair" /><Canvas camera={{ position: [0, .25, 4.65], fov: 38 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }}><ObserverFigure /></Canvas></div>
-          <div className="nx-chamber-axis nx-axis-x" /><div className="nx-chamber-axis nx-axis-y" />
-          <div className="nx-chamber-label nx-chamber-label-bottom"><span>NEURAL PERCEPTION FIELD</span><b><i /> TRACKING ACTIVE</b></div>
-          <div className="nx-chamber-coordinates">X 00.721 <span>／</span> Y 04.118 <span>／</span> Z 01.001</div>
+        <motion.div
+          className="nx-observer-chamber"
+          initial={{ opacity: 0, scale: 0.88, x: 80 }}
+          animate={{
+            opacity: phase >= 1 ? 1 : 0,
+            scale: phase >= 1 ? 1 : 0.88,
+            x: phase >= 1 ? 0 : 80,
+          }}
+          transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <div className="nx-chamber-label nx-chamber-label-top">
+            <span>ENTITY 001</span><b>THE OBSERVER</b>
+          </div>
+
+          <div className="nx-chamber-core">
+            <div className="nx-core-crosshair" />
+            <Canvas
+              camera={{ position: [0, 0.25, 4.65], fov: 38 }}
+              dpr={[1, 1.5]}
+              gl={{ alpha: true, antialias: true }}
+            >
+              <ObserverFigure />
+            </Canvas>
+          </div>
+
+          <div className="nx-chamber-axis nx-axis-x" />
+          <div className="nx-chamber-axis nx-axis-y" />
+
+          <div className="nx-chamber-label nx-chamber-label-bottom">
+            <span>NEURAL PERCEPTION FIELD</span>
+            <b><i /> TRACKING ACTIVE</b>
+          </div>
+
+          <div className="nx-chamber-coordinates">
+            X 00.721 <span>Ⅰ</span> Y 04.118 <span>Ⅰ</span> Z 01.001
+          </div>
         </motion.div>
       </section>
 
       <footer className="nx-awakening-footer">
-        <span>NIORYX <b>／</b> 001 <b>／</b> SYSTEM AWAKENING</span>
+        <span>NIORYX <b>Ⅰ</b> 001 <b>Ⅰ</b> SYSTEM AWAKENING</span>
         <span>CREATED BY VINAY KONDA REDDY GOLUGURI</span>
-        <button className={`nx-audio-control ${soundOn ? 'is-playing' : ''}`} onClick={() => void startAmbient()} aria-pressed={soundOn}><i>{soundOn ? 'Ⅱ' : '▶'}</i>{soundOn ? 'AUDIO TRANSMITTING' : 'ACTIVATE AUDIO'}</button>
+        <button
+          className={`nx-audio-control ${soundOn ? 'is-playing' : ''}`}
+          onClick={() => void startAmbient()}
+          aria-pressed={soundOn}
+        >
+          <i>{soundOn ? 'Ⅱ' : '▶'}</i>
+          {soundOn ? 'AUDIO TRANSMITTING' : 'ACTIVATE AUDIO'}
+        </button>
       </footer>
 
-      <AnimatePresence>{about && <motion.div className="modal-backdrop nx-vision-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setAbout(false)}><motion.div className="modal-card nx-vision-card" initial={{ opacity: 0, scale: .94, y: 28, filter: 'blur(12px)' }} animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, scale: .97, y: 12 }} onClick={event => event.stopPropagation()}><button className="modal-close" onClick={() => setAbout(false)}><X /></button><span className="eyebrow">THE NIORYX VISION / 001</span><h2>See beyond the transaction.</h2><p>NIORYX brings signals, entities and risk context into one explainable intelligence environment. It is designed to help people understand not only what happened, but why it matters.</p><p className="gold-copy">Human judgement. Machine intelligence. Explainable outcomes.</p></motion.div></motion.div>}</AnimatePresence>
+      <AnimatePresence>
+        {about && (
+          <motion.div
+            className="modal-backdrop nx-vision-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setAbout(false)}
+          >
+            <motion.div
+              className="modal-card nx-vision-card"
+              initial={{
+                opacity: 0,
+                scale: 0.94,
+                y: 28,
+                filter: 'blur(12px)',
+              }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                y: 0,
+                filter: 'blur(0px)',
+              }}
+              exit={{ opacity: 0, scale: 0.97, y: 12 }}
+              onClick={event => event.stopPropagation()}
+            >
+              <button
+                className="modal-close"
+                onClick={() => setAbout(false)}
+              >
+                <X />
+              </button>
+              <span className="eyebrow">THE NIORYX VISION / 001</span>
+              <h2>See beyond the transaction.</h2>
+              <p>
+                NIORYX brings signals, entities and risk context into one
+                explainable intelligence environment. It is designed to help
+                people understand not only what happened, but why it matters.
+              </p>
+              <p className="gold-copy">
+                Human judgement. Machine intelligence. Explainable outcomes.
+              </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.main>
   )
 }
 
-
 /* ---------------- 3D EARTH ---------------- */
 
 
-function latLong(lat: number, lon: number, radius = 1.5) {
+function Earth() {
+  function latLong(lat: number, lon: number, radius = 1.5) {
   const phi = (90 - lat) * Math.PI / 180
   const theta = (lon + 180) * Math.PI / 180
 
@@ -769,17 +959,25 @@ function latLong(lat: number, lon: number, radius = 1.5) {
     radius * Math.sin(phi) * Math.sin(theta),
   )
 }
-
-function Earth() {
   const group = useRef<THREE.Group>(null)
-  const [earthTexture, normalTexture, nightTexture] = useTexture([
+
+  const [earthTextureSource, normalTexture, nightTextureSource] = useTexture([
     'https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg',
     'https://threejs.org/examples/textures/planets/earth_normal_2048.jpg',
     'https://threejs.org/examples/textures/planets/earth_lights_2048.png',
   ])
 
-  earthTexture.colorSpace = THREE.SRGBColorSpace
-  nightTexture.colorSpace = THREE.SRGBColorSpace
+  const earthTexture = useMemo(() => {
+    const texture = earthTextureSource.clone()
+    texture.colorSpace = THREE.SRGBColorSpace
+    return texture
+  }, [earthTextureSource])
+
+  const nightTexture = useMemo(() => {
+    const texture = nightTextureSource.clone()
+    texture.colorSpace = THREE.SRGBColorSpace
+    return texture
+  }, [nightTextureSource])
 
   const routes = useMemo(() => {
     const cities = [
@@ -890,7 +1088,6 @@ function Earth() {
   )
 }
 
-
 function GlobeScene() {
   return (
     <Canvas
@@ -911,7 +1108,14 @@ function GlobeScene() {
       />
 
       <Suspense fallback={null}>
-        <Stars radius={35} depth={25} count={1100} factor={1.7} fade speed={0.42} />
+        <Stars
+          radius={35}
+          depth={25}
+          count={1100}
+          factor={1.7}
+          fade
+          speed={0.42}
+        />
         <Earth />
       </Suspense>
 
@@ -924,240 +1128,7 @@ function GlobeScene() {
     </Canvas>
   )
 }
-/* ---------------- SIDEBAR ---------------- */
 
-function Sidebar({
-  active,
-  onNavigate,
-  open,
-  onClose,
-}: {
-  active: string
-  onNavigate: (page: string) => void
-  open: boolean
-  onClose: () => void
-}) {
-  const groups = ['WORKSPACE', 'INTELLIGENCE', 'OPERATIONS']
-
-  return (
-    <>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className="sidebar-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-          />
-        )}
-      </AnimatePresence>
-
-      <motion.aside
-        className={`sidebar ${open ? 'sidebar-open' : ''}`}
-        initial={{ x: -30, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <div className="sidebar-brand">
-          <NMark size={43} />
-          <div>
-            <strong>NIORYX.</strong>
-            <span>BY AVYRNEX LABS</span>
-            <small className="sidebar-brand-creator">CREATED BY VINAY KONDA REDDY</small>
-          </div>
-        </div>
-
-        <div className="sidebar-scroll">
-          {groups.map(group => (
-            <div className="nav-group" key={group}>
-              <span className="nav-group-label">{group}</span>
-
-              {navItems
-                .filter(item => item.group === group)
-                .map(item => {
-                  const Icon = item.icon
-                  const selected = active === item.name
-
-                  return (
-                    <motion.button
-                      key={item.name}
-                      className={`nav-item ${selected ? 'active' : ''}`}
-                      onClick={() => {
-                        onNavigate(item.name)
-                        onClose()
-                      }}
-                      whileHover={{ x: 4 }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      <Icon size={17} strokeWidth={1.7} />
-                      <span>{item.name}</span>
-                      {item.count && (
-                        <small className="nav-count">{item.count}</small>
-                      )}
-                      {selected && <i className="nav-active-indicator" />}
-                    </motion.button>
-                  )
-                })}
-            </div>
-          ))}
-        </div>
-
-        <div className="sidebar-security">
-          <div className="security-icon">
-            <LockKeyhole size={17} />
-          </div>
-          <div>
-            <strong>Secure workspace</strong>
-            <span>Local preview session</span>
-          </div>
-          <span className="security-status" />
-        </div>
-
-        <div className="sidebar-footer">
-          <span>NIORYX PLATFORM</span>
-          <span>BUILD 001.0.0</span>
-        </div>
-      </motion.aside>
-    </>
-  )
-}
-
-/* ---------------- TOP BAR ---------------- */
-
-function Topbar({
-  onMenu,
-  onSearch,
-}: {
-  onMenu: () => void
-  onSearch: () => void
-}) {
-  const [time, setTime] = useState(new Date())
-  const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [profileOpen, setProfileOpen] = useState(false)
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setTime(new Date()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  return (
-    <header className="topbar">
-      <div className="topbar-left">
-        <button className="icon-button mobile-menu" onClick={onMenu}>
-          <Menu size={19} />
-        </button>
-        <span className="topbar-breadcrumb">NIORYX</span>
-        <span className="breadcrumb-separator">/</span>
-        <span className="topbar-current">INTELLIGENCE WORKSPACE</span>
-      </div>
-
-      <div className="topbar-right">
-        <div className="environment-status">
-          <i />
-          <span>DEMO ENVIRONMENT</span>
-        </div>
-
-        <div className="topbar-clock">
-          <Clock3 size={14} />
-          <span>{time.toLocaleTimeString('en-GB')}</span>
-        </div>
-
-        <button
-          className="icon-button"
-          aria-label="Search"
-          onClick={onSearch}
-        >
-          <Search size={17} />
-        </button>
-
-        <div className="topbar-popover-wrap">
-          <button
-            className="icon-button notification-button"
-            aria-label="Notifications"
-            onClick={() => {
-              setNotificationsOpen(!notificationsOpen)
-              setProfileOpen(false)
-            }}
-          >
-            <Bell size={17} />
-            <i />
-          </button>
-
-          <AnimatePresence>
-            {notificationsOpen && (
-              <motion.div
-                className="topbar-popover"
-                initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8 }}
-              >
-                <div className="popover-heading">
-                  <strong>Notifications</strong>
-                  <span>03</span>
-                </div>
-
-                <div className="notification-item">
-                  <AlertTriangle size={16} />
-                  <div>
-                    <strong>Critical signal detected</strong>
-                    <span>Illustrative transaction alert</span>
-                  </div>
-                </div>
-
-                <div className="notification-item">
-                  <ShieldCheck size={16} />
-                  <div>
-                    <strong>System integrity</strong>
-                    <span>Local preview environment active</span>
-                  </div>
-                </div>
-
-                <div className="notification-item">
-                  <Activity size={16} />
-                  <div>
-                    <strong>Intelligence update</strong>
-                    <span>Demonstration data refreshed</span>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        <div className="topbar-popover-wrap">
-          <button
-            className="profile-button"
-            onClick={() => {
-              setProfileOpen(!profileOpen)
-              setNotificationsOpen(false)
-            }}
-          >
-            VK
-            <ChevronDown size={12} />
-          </button>
-
-          <AnimatePresence>
-            {profileOpen && (
-              <motion.div
-                className="topbar-popover profile-popover"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 8 }}
-              >
-                <strong>Workspace preview</strong>
-                <span>Local demonstration account</span>
-                <button onClick={() => setProfileOpen(false)}>
-                  Close menu
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-    </header>
-  )
-}
 
 /* ---------------- SECTION HEADING ---------------- */
 
@@ -1238,7 +1209,7 @@ function MetricCard({
           <ArrowUpRight size={13} />
           {change}
         </span>
-        <span>vs previous period</span>
+        <span>current account snapshot</span>
       </div>
       <div className="metric-decoration" />
     </motion.div>
@@ -1520,8 +1491,10 @@ function SignalList({
 
 function TransactionTable({
   onSelect,
+  transactions,
 }: {
   onSelect: (transaction: Transaction) => void
+  transactions: Transaction[]
 }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All')
@@ -1541,7 +1514,7 @@ function TransactionTable({
 
       return matchesQuery && matchesFilter
     })
-  }, [query, filter])
+  }, [transactions, query, filter])
 
   const exportCSV = () => {
     const header = [
@@ -1575,7 +1548,7 @@ function TransactionTable({
     const link = document.createElement('a')
 
     link.href = url
-    link.download = 'nioryx-demonstration-transactions.csv'
+    link.download = 'nioryx-transactions.csv'
     link.click()
 
     URL.revokeObjectURL(url)
@@ -1758,13 +1731,242 @@ function TransactionTable({
 
 /* ---------------- TRANSACTION DETAIL DRAWER ---------------- */
 
+/* ---------------- TRANSACTION DETAIL DRAWER ---------------- */
+
+type FraudAuditRecord = {
+  audit_id: string
+  transaction_id: string
+  user_id: string
+  risk_score: number
+  risk_level: string
+  reasons: string[]
+  risk_factors: Record<string, unknown>[] | unknown[]
+  engine_version: string
+  analyzed_at: string
+}
+
+type FraudAuditListResponse = {
+  total: number
+  audits: FraudAuditRecord[]
+}
+
+type FraudScreenResult = {
+  transaction_id: string
+  risk_score: number
+  risk_level: string
+  reasons: string[]
+  risk_factors: Record<string, unknown> | unknown[]
+  engine_version: string
+  disclaimer?: string
+  analyzed_at?: string
+  audit_id?: string
+}
+
 function TransactionDrawer({
   transaction,
   onClose,
+  accessToken,
+  onScreenComplete,
 }: {
   transaction: Transaction | null
   onClose: () => void
+  accessToken: string
+  onScreenComplete: (result: FraudScreenResult) => void
 }) {
+  const [screening, setScreening] = useState(false)
+  const [screenError, setScreenError] = useState('')
+  const [screenResult, setScreenResult] =
+    useState<FraudScreenResult | null>(null)
+
+  const [auditHistory, setAuditHistory] =
+    useState<FraudAuditRecord[]>([])
+  const [auditLoading, setAuditLoading] = useState(false)
+  const [auditError, setAuditError] = useState('')
+  const [selectedAudit, setSelectedAudit] =
+    useState<FraudAuditRecord | null>(null)
+  const [auditDetailLoading, setAuditDetailLoading] =
+    useState(false)
+
+  useEffect(() => {
+    setScreenError('')
+    setScreenResult(null)
+    setSelectedAudit(null)
+    setAuditError('')
+    setAuditHistory([])
+  }, [transaction?.id])
+
+  useEffect(() => {
+    if (!transaction || !accessToken) return
+
+    const controller = new AbortController()
+
+    const loadAuditHistory = async () => {
+      setAuditLoading(true)
+      setAuditError('')
+
+      try {
+        const response = await fetch(
+          `/api/v1/fraud-detection/audits?transaction_id=${encodeURIComponent(transaction.id)}&limit=50`,
+          {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+            signal: controller.signal,
+          }
+        )
+
+        const payload = await response.json()
+
+        if (!response.ok) {
+          throw new Error(
+            payload?.detail ||
+            payload?.error?.message ||
+            'Unable to load audit history.'
+          )
+        }
+
+        const data = payload as FraudAuditListResponse
+
+        setAuditHistory(
+          Array.isArray(data.audits) ? data.audits : []
+        )
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setAuditError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load audit history.'
+          )
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setAuditLoading(false)
+        }
+      }
+    }
+
+    void loadAuditHistory()
+
+    return () => controller.abort()
+  }, [transaction?.id, accessToken])
+
+  const screenTransaction = async () => {
+    if (!transaction || screening) return
+
+    setScreening(true)
+    setScreenError('')
+    setScreenResult(null)
+
+    try {
+      const response = await fetch(
+        `/api/v1/fraud-detection-workflow/screen/${encodeURIComponent(transaction.id)}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      )
+
+      const payload = await response.json()
+
+      if (!response.ok) {
+        throw new Error(
+          payload?.detail ||
+          payload?.error?.message ||
+          'Fraud screening failed.'
+        )
+      }
+
+      const result = payload as FraudScreenResult
+
+      setScreenResult(result)
+      onScreenComplete(result)
+
+      // Refresh audit history after a new screening
+      try {
+        const auditResponse = await fetch(
+          `/api/v1/fraud-detection/audits?transaction_id=${encodeURIComponent(transaction.id)}&limit=50`,
+          {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          }
+        )
+
+        if (auditResponse.ok) {
+          const auditPayload =
+            await auditResponse.json() as FraudAuditListResponse
+
+          setAuditHistory(
+            Array.isArray(auditPayload.audits)
+              ? auditPayload.audits
+              : []
+          )
+        }
+      } catch {
+        // Screening succeeded; history refresh is secondary.
+      }
+    } catch (error) {
+      setScreenError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to screen transaction.'
+      )
+    } finally {
+      setScreening(false)
+    }
+  }
+
+  const loadAuditDetail = async (auditId: string) => {
+    if (auditDetailLoading) return
+
+    setAuditDetailLoading(true)
+    setAuditError('')
+
+    try {
+      const response = await fetch(
+        `/api/v1/fraud-detection/audits/${encodeURIComponent(auditId)}`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      )
+
+      const payload = await response.json()
+
+      if (!response.ok) {
+        throw new Error(
+          payload?.detail ||
+          payload?.error?.message ||
+          'Unable to load audit details.'
+        )
+      }
+
+      setSelectedAudit(payload as FraudAuditRecord)
+    } catch (error) {
+      setAuditError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to load audit details.'
+      )
+    } finally {
+      setAuditDetailLoading(false)
+    }
+  }
+
+  const formatAuditDate = (value: string) => {
+    const date = new Date(value)
+
+    return Number.isNaN(date.getTime())
+      ? value
+      : date.toLocaleString()
+  }
+
   return (
     <AnimatePresence>
       {transaction && (
@@ -1782,15 +1984,21 @@ function TransactionDrawer({
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 250 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 260 }}
           >
             <div className="drawer-header">
               <div>
-                <span className="panel-eyebrow">TRANSACTION RECORD</span>
-                <h2>Transaction details</h2>
+                <span className="panel-eyebrow">
+                  TRANSACTION RECORD
+                </span>
+                <h2>Transaction intelligence</h2>
               </div>
 
-              <button className="icon-button" onClick={onClose}>
+              <button
+                className="icon-button"
+                onClick={onClose}
+                aria-label="Close transaction drawer"
+              >
                 <X size={18} />
               </button>
             </div>
@@ -1800,31 +2008,20 @@ function TransactionDrawer({
               <strong>{transaction.id}</strong>
             </div>
 
-            <div className="drawer-amount">
-              <span>TRANSACTION AMOUNT</span>
-              <strong>{money(transaction.amount)}</strong>
-              <span>{transaction.merchant}</span>
-            </div>
-
-            <div className="drawer-risk">
-              <div>
-                <span>ILLUSTRATIVE RISK CLASSIFICATION</span>
-                <span className={`risk-badge risk-${transaction.risk.toLowerCase()}`}>
-                  {transaction.risk}
-                </span>
-              </div>
-
-              <strong>{transaction.score}<small>/100</small></strong>
-
-              <div className="drawer-score-track">
-                <i style={{ width: `${transaction.score}%` }} />
-              </div>
-            </div>
-
             <div className="drawer-details">
               <div>
-                <span>Transaction category</span>
+                <span>Merchant</span>
+                <strong>{transaction.merchant}</strong>
+              </div>
+
+              <div>
+                <span>Category</span>
                 <strong>{transaction.category}</strong>
+              </div>
+
+              <div>
+                <span>Amount</span>
+                <strong>{money(transaction.amount)}</strong>
               </div>
 
               <div>
@@ -1833,25 +2030,288 @@ function TransactionDrawer({
               </div>
 
               <div>
-                <span>Event time</span>
+                <span>Recorded time</span>
                 <strong>{transaction.time}</strong>
               </div>
 
               <div>
                 <span>Data environment</span>
-                <strong>Demonstration</strong>
+                <strong>Authenticated API</strong>
               </div>
             </div>
+
+            <div className="drawer-screening-section">
+              <div className="panel-eyebrow">
+                FRAUD INTELLIGENCE ASSESSMENT
+              </div>
+
+              <button
+                className="primary-button drawer-action"
+                onClick={() => void screenTransaction()}
+                disabled={screening}
+              >
+                {screening
+                  ? 'SCREENING TRANSACTION...'
+                  : 'RUN FRAUD SCREENING'}
+                <ArrowRight size={15} />
+              </button>
+
+              {screenError && (
+                <div role="alert" className="workspace-disclaimer">
+                  <AlertTriangle size={14} />
+                  {screenError}
+                </div>
+              )}
+
+              {screenResult && (
+                <div className="screen-result">
+                  <div className="drawer-reference">
+                    <span>ASSESSMENT SCORE</span>
+                    <strong>
+                      {screenResult.risk_score} / 100
+                    </strong>
+                  </div>
+
+                  <div className="drawer-details">
+                    <div>
+                      <span>Risk level</span>
+                      <strong>{screenResult.risk_level}</strong>
+                    </div>
+
+                    <div>
+                      <span>Engine version</span>
+                      <strong>{screenResult.engine_version}</strong>
+                    </div>
+
+                    {screenResult.audit_id && (
+                      <div>
+                        <span>Audit ID</span>
+                        <strong>{screenResult.audit_id}</strong>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <span className="panel-eyebrow">
+                      ASSESSMENT REASONS
+                    </span>
+
+                    {screenResult.reasons?.length ? (
+                      <ul>
+                        {screenResult.reasons.map(
+                          (reason, index) => (
+                            <li key={index}>{reason}</li>
+                          )
+                        )}
+                      </ul>
+                    ) : (
+                      <p>No assessment reasons returned.</p>
+                    )}
+                  </div>
+
+                  <p className="workspace-disclaimer">
+                    {screenResult.disclaimer ||
+                      'Rule-based risk assessment, not a calibrated probability of fraud.'}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* PACKAGE 6: AUDIT HISTORY */}
+
+            <section className="drawer-screening-section">
+              <div className="panel-eyebrow">
+                FRAUD INTELLIGENCE / AUDIT TRAIL
+              </div>
+
+              <h3>Screening history</h3>
+
+              <p>
+                Historical assessments recorded for this transaction.
+              </p>
+
+              {auditLoading && (
+                <div className="workspace-disclaimer">
+                  <RefreshCw size={14} />
+                  Loading audit history...
+                </div>
+              )}
+
+              {auditError && (
+                <div role="alert" className="workspace-disclaimer">
+                  <AlertTriangle size={14} />
+                  {auditError}
+                </div>
+              )}
+
+              {!auditLoading &&
+                !auditError &&
+                auditHistory.length === 0 && (
+                  <div className="workspace-disclaimer">
+                    No audit records found for this transaction.
+                  </div>
+                )}
+
+              {auditHistory.map((audit, index) => (
+                <div
+                  className="screen-result"
+                  key={audit.audit_id}
+                  style={{ marginTop: 14 }}
+                >
+                  <div className="drawer-reference">
+                    <span>
+                      ASSESSMENT {index + 1}
+                    </span>
+                    <strong>
+                      {audit.risk_score} / 100
+                    </strong>
+                  </div>
+
+                  <div className="drawer-details">
+                    <div>
+                      <span>Risk level</span>
+                      <strong>{audit.risk_level}</strong>
+                    </div>
+
+                    <div>
+                      <span>Engine version</span>
+                      <strong>{audit.engine_version}</strong>
+                    </div>
+
+                    <div>
+                      <span>Recorded</span>
+                      <strong>
+                        {formatAuditDate(audit.analyzed_at)}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <button
+                    className="outline-button"
+                    onClick={() =>
+                      void loadAuditDetail(audit.audit_id)
+                    }
+                    disabled={auditDetailLoading}
+                  >
+                    {auditDetailLoading
+                      ? 'LOADING AUDIT...'
+                      : 'VIEW FULL AUDIT'}
+                    <ArrowRight size={14} />
+                  </button>
+                </div>
+              ))}
+            </section>
+
+            {/* FULL AUDIT DETAIL */}
+
+            {selectedAudit && (
+              <section className="screen-result">
+                <div className="panel-eyebrow">
+                  FULL AUDIT RECORD
+                </div>
+
+                <div className="drawer-reference">
+                  <span>RISK SCORE</span>
+                  <strong>
+                    {selectedAudit.risk_score} / 100
+                  </strong>
+                </div>
+
+                <div className="drawer-details">
+                  <div>
+                    <span>Audit ID</span>
+                    <strong>{selectedAudit.audit_id}</strong>
+                  </div>
+
+                  <div>
+                    <span>Transaction ID</span>
+                    <strong>{selectedAudit.transaction_id}</strong>
+                  </div>
+
+                  <div>
+                    <span>Risk level</span>
+                    <strong>{selectedAudit.risk_level}</strong>
+                  </div>
+
+                  <div>
+                    <span>Engine version</span>
+                    <strong>{selectedAudit.engine_version}</strong>
+                  </div>
+
+                  <div>
+                    <span>Analysis time</span>
+                    <strong>
+                      {formatAuditDate(selectedAudit.analyzed_at)}
+                    </strong>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="panel-eyebrow">
+                    RECORDED REASONS
+                  </span>
+
+                  {selectedAudit.reasons?.length ? (
+                    <ul>
+                      {selectedAudit.reasons.map(
+                        (reason, index) => (
+                          <li key={index}>{reason}</li>
+                        )
+                      )}
+                    </ul>
+                  ) : (
+                    <p>No recorded reasons.</p>
+                  )}
+                </div>
+
+                <div style={{ marginTop: 20 }}>
+                  <span className="panel-eyebrow">
+                    RISK FACTORS
+                  </span>
+
+                  <pre
+                    style={{
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                      overflowX: 'auto',
+                      fontSize: 11,
+                      lineHeight: 1.6,
+                      padding: 14,
+                      borderRadius: 8,
+                      background: 'rgba(10,12,15,0.75)',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    {JSON.stringify(
+                      selectedAudit.risk_factors,
+                      null,
+                      2
+                    )}
+                  </pre>
+                </div>
+
+                <button
+                  className="outline-button"
+                  onClick={() => setSelectedAudit(null)}
+                >
+                  CLOSE AUDIT DETAIL
+                </button>
+              </section>
+            )}
 
             <div className="drawer-notice">
               <AlertTriangle size={16} />
               <p>
-                This is illustrative sample data. No live financial transaction
-                has been evaluated and this score is not a production fraud decision.
+                NIORYX risk scores are indicators generated by a
+                rule-based engine. They are not calibrated fraud
+                probabilities or automatic financial decisions.
               </p>
             </div>
 
-            <button className="primary-button drawer-action" onClick={onClose}>
+            <button
+              className="primary-button drawer-action"
+              onClick={onClose}
+            >
               CLOSE RECORD <ArrowRight size={15} />
             </button>
           </motion.aside>
@@ -1860,6 +2320,7 @@ function TransactionDrawer({
     </AnimatePresence>
   )
 }
+
 /* ---------------- LIGHTWEIGHT WORKSPACE VISUALS ---------------- */
 function WorkspaceVisualMarker() { return null }
 
@@ -2273,7 +2734,8 @@ function IntelligenceWorkspace({
 
       <div className="workspace-disclaimer">
         <AlertTriangle size={14} />
-        Demonstration environment. Metrics, relationships and observations are illustrative and are not connected to live financial systems.
+        Showing authenticated account records returned by the API.
+        Risk classifications are generated by the current rule-based engine.
       </div>
     </motion.div>
   )
@@ -2358,9 +2820,10 @@ function SearchOverlay({
 }) {
   const [query, setQuery] = useState('')
 
-  useEffect(() => {
-    if (!open) setQuery('')
-  }, [open])
+  const closeSearch = () => {
+    setQuery('')
+    onClose()
+  }
 
   const results = navItems.filter(item =>
     item.name.toLowerCase().includes(query.toLowerCase())
@@ -2374,14 +2837,14 @@ function SearchOverlay({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={onClose}
+          onClick={closeSearch}
         >
           <motion.div
             className="search-dialog"
             initial={{ opacity: 0, y: -20, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10 }}
-            onClick={e => e.stopPropagation()}
+            onClick={event => event.stopPropagation()}
           >
             <div className="search-dialog-input">
               <Search size={20} />
@@ -2389,9 +2852,9 @@ function SearchOverlay({
                 autoFocus
                 placeholder="Search NIORYX workspace..."
                 value={query}
-                onChange={e => setQuery(e.target.value)}
+                onChange={event => setQuery(event.target.value)}
               />
-              <button onClick={onClose}>ESC</button>
+              <button onClick={closeSearch}>ESC</button>
             </div>
 
             <div className="search-results">
@@ -2405,7 +2868,7 @@ function SearchOverlay({
                     key={item.name}
                     onClick={() => {
                       onNavigate(item.name)
-                      onClose()
+                      closeSearch()
                     }}
                   >
                     <Icon size={17} />
@@ -2416,7 +2879,9 @@ function SearchOverlay({
               })}
 
               {results.length === 0 && (
-                <p className="search-no-results">No matching workspace sections.</p>
+                <p className="search-no-results">
+                  No matching workspace sections.
+                </p>
               )}
             </div>
           </motion.div>
@@ -2426,28 +2891,44 @@ function SearchOverlay({
   )
 }
 
+
 /* ---------------- OVERVIEW DASHBOARD ---------------- */
 
 function OverviewDashboard({
   onSelectTransaction,
   onNavigate,
+  onRefresh,
+  refreshing,
+  transactions,
 }: {
   onSelectTransaction: (transaction: Transaction) => void
   onNavigate: (page: string) => void
+  onRefresh: () => void
+  refreshing: boolean
+  transactions: Transaction[]
 }) {
   const [period, setPeriod] = useState('Last 24 hours')
-  const [refreshing, setRefreshing] = useState(false)
-  const [refreshLabel, setRefreshLabel] = useState('Refresh view')
 
-  const refresh = () => {
-    setRefreshing(true)
-    setRefreshLabel('Refreshing...')
-    window.setTimeout(() => {
-      setRefreshing(false)
-      setRefreshLabel('View refreshed')
-      window.setTimeout(() => setRefreshLabel('Refresh view'), 1800)
-    }, 850)
-  }
+  const flaggedTransactions = transactions.filter(
+    transaction => transaction.risk !== 'Low'
+  )
+
+  const highRiskTransactions = transactions.filter(
+    transaction =>
+      transaction.risk === 'High' || transaction.risk === 'Critical'
+  )
+
+  const flaggedValue = flaggedTransactions.reduce(
+    (total, transaction) => total + transaction.amount,
+    0
+  )
+
+  const formatINR = (amount: number) =>
+    new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0,
+    }).format(amount)
 
   return (
     <motion.div
@@ -2457,16 +2938,16 @@ function OverviewDashboard({
       animate="visible"
     >
       <div className="dashboard-topline">
-        <span className="eyebrow"><i /> SYSTEM OVERVIEW / DEMONSTRATION</span>
+        <span className="eyebrow"><i /> SYSTEM OVERVIEW / ACCOUNT DATA</span>
 
         <motion.button
           className="outline-button"
-          onClick={refresh}
+          onClick={onRefresh}
           whileHover={{ y: -2 }}
           whileTap={{ scale: 0.97 }}
         >
           <RefreshCw size={14} className={refreshing ? 'refresh-spin' : ''} />
-          {refreshLabel}
+          {refreshing ? 'Refreshing...' : 'Refresh view'}
         </motion.button>
       </div>
 
@@ -2497,33 +2978,36 @@ function OverviewDashboard({
 
       <motion.div className="metrics-grid" variants={stagger}>
         <MetricCard
-          label="Transactions analysed"
-          value="284,921"
-          change="+12.8%"
+          label="Transactions loaded"
+          value={transactions.length.toLocaleString('en-IN')}
+          change="API records"
           icon={Activity}
           accent="lime"
           index={0}
         />
+
         <MetricCard
-          label="Flagged activity"
-          value="1,284"
-          change="+4.6%"
+          label="Flagged transactions"
+          value={flaggedTransactions.length.toLocaleString('en-IN')}
+          change="Non-low risk"
           icon={ShieldAlert}
           accent="gold"
           index={1}
         />
+
         <MetricCard
-          label="Value protected"
-          value="₹8.42M"
-          change="+8.2%"
+          label="Flagged transaction value"
+          value={formatINR(flaggedValue)}
+          change="Combined amount"
           icon={CircleDollarSign}
           accent="white"
           index={2}
         />
+
         <MetricCard
-          label="High-risk signals"
-          value="17"
-          change="+2.1%"
+          label="High-risk transactions"
+          value={highRiskTransactions.length.toLocaleString('en-IN')}
+          change="High / critical"
           icon={Zap}
           accent="red"
           index={3}
@@ -2543,7 +3027,10 @@ function OverviewDashboard({
         <RiskRing />
       </div>
 
-      <TransactionTable onSelect={onSelectTransaction} />
+      <TransactionTable
+        onSelect={onSelectTransaction}
+        transactions={transactions}
+      />
 
       <motion.div
         className="dashboard-footer"
@@ -2553,19 +3040,31 @@ function OverviewDashboard({
       >
         <span>NIORYX INTELLIGENCE PLATFORM</span>
         <span>INSPIRED BY TIMELESS VALUES. ENGINEERED FOR THE FUTURE.</span>
-        <span>CREATED BY VINAY KONDA REDDY · AVYRNEX LABS</span>
+        <span>CREATED BY VINAY KONDA REDDY Â· AVYRNEX LABS</span>
       </motion.div>
     </motion.div>
   )
 }
 
+
 /* ---------------- TRANSACTION PAGE ---------------- */
 
 function TransactionsPage({
   onSelectTransaction,
+  transactions,
 }: {
   onSelectTransaction: (transaction: Transaction) => void
+  transactions: Transaction[]
 }) {
+  const flaggedCount = transactions.filter(
+    transaction => transaction.risk !== 'Low'
+  ).length
+
+  const highRiskCount = transactions.filter(
+    transaction =>
+      transaction.risk === 'High' || transaction.risk === 'Critical'
+  ).length
+
   return (
     <motion.div
       className="workspace-page"
@@ -2577,25 +3076,30 @@ function TransactionsPage({
       <SectionHeading
         eyebrow="TRANSACTION INTELLIGENCE"
         title={<>Every movement. <span>Every signal.</span></>}
-        description="Examine illustrative transaction events, risk classifications and transaction pathways."
+        description="Examine authenticated account transactions, risk classifications and transaction pathways."
       />
 
       <div className="workspace-stat-grid">
         <div className="workspace-stat">
-          <span>Sample transactions</span>
-          <strong>284,921</strong>
+          <span>Transactions loaded</span>
+          <strong>{transactions.length.toLocaleString('en-IN')}</strong>
         </div>
+
         <div className="workspace-stat">
-          <span>Flagged events</span>
-          <strong>1,284</strong>
+          <span>Flagged transactions</span>
+          <strong>{flaggedCount.toLocaleString('en-IN')}</strong>
         </div>
+
         <div className="workspace-stat">
-          <span>Critical records</span>
-          <strong>17</strong>
+          <span>High / critical records</span>
+          <strong>{highRiskCount.toLocaleString('en-IN')}</strong>
         </div>
       </div>
 
-      <TransactionTable onSelect={onSelectTransaction} />
+      <TransactionTable
+        onSelect={onSelectTransaction}
+        transactions={transactions}
+      />
 
       <div className="workspace-disclaimer">
         <AlertTriangle size={14} />
@@ -2605,17 +3109,562 @@ function TransactionsPage({
   )
 }
 
+
+/* ---------------- AUTHENTICATION ---------------- */
+
+function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setLoading(true)
+
+    try {
+      const response = await fetch('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), password }),
+      })
+
+      const payload = await response.json()
+      if (!response.ok || typeof payload.access_token !== 'string') {
+        throw new Error(
+          payload?.error?.message ||
+          payload?.detail ||
+          'Sign-in failed. Check your credentials and try again.'
+        )
+      }
+
+      const verifyResponse = await fetch('/auth/me', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${payload.access_token}`,
+        },
+      })
+
+      if (!verifyResponse.ok) {
+        throw new Error('Your session could not be verified. Please sign in again.')
+      }
+
+      onLogin(payload.access_token)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to connect to NIORYX.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <motion.main
+      className="intro-screen observer-intro nx-awakening"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.7 }}
+      style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '32px 20px', position: 'relative' }}
+    >
+      <div className="nx-awakening-grid" />
+      <div className="nx-awakening-vignette" />
+      <div className="nx-awakening-beam" />
+
+      <div style={{ position: 'absolute', top: 28, left: 32, display: 'flex', alignItems: 'center', gap: 12 }}>
+        <NMark size={42} animated />
+        <span style={{ color: '#d8d5c9', fontSize: 11, letterSpacing: '2px' }}>
+          AVYRNEX LABS / PROJECT 001
+        </span>
+      </div>
+
+      <motion.section
+        initial={{ opacity: 0, y: 22 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.7 }}
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          width: '100%',
+          maxWidth: 430,
+          padding: '42px 36px',
+          background: 'rgba(12, 15, 18, 0.88)',
+          border: '1px solid rgba(205, 185, 125, 0.24)',
+          borderRadius: 12,
+          boxShadow: '0 24px 90px rgba(0,0,0,0.42)',
+          backdropFilter: 'blur(18px)',
+        }}
+      >
+        <div style={{ color: '#cbb77c', fontSize: 10, letterSpacing: '3px', marginBottom: 14 }}>
+          SECURE ACCESS / NX-001
+        </div>
+        <h1 style={{ color: '#f2eee3', fontSize: 34, letterSpacing: '5px', margin: '0 0 8px' }}>
+          NIORYX<span style={{ color: '#cbb77c' }}>.</span>
+        </h1>
+        <p style={{ color: '#999b9d', fontSize: 13, margin: '0 0 30px' }}>
+          Sign in to your intelligence workspace.
+        </p>
+
+        <form onSubmit={handleSubmit}>
+          <label style={{ display: 'block', color: '#c8c4b8', fontSize: 11, letterSpacing: '1px', marginBottom: 9 }}>
+            EMAIL ADDRESS
+          </label>
+          <input
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={event => setEmail(event.target.value)}
+            placeholder="name@company.com"
+            style={{
+              width: '100%', boxSizing: 'border-box', padding: '14px 13px',
+              marginBottom: 22, color: '#f3f0e8', background: '#111619',
+              border: '1px solid #343a3b', borderRadius: 5, outlineColor: '#cbb77c',
+            }}
+          />
+
+          <label style={{ display: 'block', color: '#c8c4b8', fontSize: 11, letterSpacing: '1px', marginBottom: 9 }}>
+            PASSWORD
+          </label>
+          <input
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={event => setPassword(event.target.value)}
+            placeholder="Enter your password"
+            style={{
+              width: '100%', boxSizing: 'border-box', padding: '14px 13px',
+              marginBottom: 20, color: '#f3f0e8', background: '#111619',
+              border: '1px solid #343a3b', borderRadius: 5, outlineColor: '#cbb77c',
+            }}
+          />
+
+          {error && (
+            <div role="alert" style={{ color: '#ff9b91', fontSize: 12, lineHeight: 1.5, marginBottom: 16 }}>
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              width: '100%', padding: '15px', border: '1px solid #d0bd83',
+              borderRadius: 5, background: loading ? '#817650' : '#cbb77c',
+              color: '#111310', fontSize: 11, fontWeight: 700,
+              letterSpacing: '2px', cursor: loading ? 'wait' : 'pointer',
+            }}
+          >
+            {loading ? 'AUTHENTICATING...' : 'SECURE SIGN IN'}
+          </button>
+        </form>
+
+        <p style={{ color: '#777d7e', fontSize: 10, textAlign: 'center', margin: '24px 0 0', letterSpacing: '1px' }}>
+          VERIFIED ACCOUNT ACCESS ONLY
+        </p>
+      </motion.section>
+    </motion.main>
+  )
+}
+
 /* ---------------- MAIN APPLICATION ---------------- */
 
+/* ---------------- SIDEBAR ---------------- */
+
+function Sidebar({
+  active,
+  onNavigate,
+  open,
+  onClose,
+}: {
+  active: string
+  onNavigate: (page: string) => void
+  open: boolean
+  onClose: () => void
+}) {
+  const groups = ['WORKSPACE', 'INTELLIGENCE', 'OPERATIONS']
+
+  return (
+    <>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            className="sidebar-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+          />
+        )}
+      </AnimatePresence>
+
+      <motion.aside
+        className={`sidebar ${open ? 'sidebar-open' : ''}`}
+        initial={{ x: -30, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <div className="sidebar-brand">
+          <NMark size={43} />
+          <div>
+            <strong>NIORYX.</strong>
+            <span>BY AVYRNEX LABS</span>
+            <small className="sidebar-brand-creator">
+              CREATED BY VINAY KONDA REDDY
+            </small>
+          </div>
+        </div>
+
+        <div className="sidebar-scroll">
+          {groups.map(group => (
+            <div className="nav-group" key={group}>
+              <span className="nav-group-label">{group}</span>
+
+              {navItems
+                .filter(item => item.group === group)
+                .map(item => {
+                  const Icon = item.icon
+                  const selected = active === item.name
+
+                  return (
+                    <motion.button
+                      key={item.name}
+                      className={`nav-item ${selected ? 'active' : ''}`}
+                      onClick={() => {
+                        onNavigate(item.name)
+                        onClose()
+                      }}
+                      whileHover={{ x: 4 }}
+                      whileTap={{ scale: 0.98 }}
+                    >
+                      <Icon size={17} strokeWidth={1.7} />
+                      <span>{item.name}</span>
+                      {item.count && (
+                        <small className="nav-count">{item.count}</small>
+                      )}
+                      {selected && <i className="nav-active-indicator" />}
+                    </motion.button>
+                  )
+                })}
+            </div>
+          ))}
+        </div>
+
+        <div className="sidebar-security">
+          <div className="security-icon">
+            <LockKeyhole size={17} />
+          </div>
+          <div>
+            <strong>Secure workspace</strong>
+            <span>Local preview session</span>
+          </div>
+          <span className="security-status" />
+        </div>
+
+        <div className="sidebar-footer">
+          <span>NIORYX PLATFORM</span>
+          <span>BUILD 001.0.0</span>
+        </div>
+      </motion.aside>
+    </>
+  )
+}
+
+/* ---------------- TOP BAR ---------------- */
+
+function Topbar({
+  onMenu,
+  onSearch,
+  onLogout,
+}: {
+  onMenu: () => void
+  onSearch: () => void
+  onLogout: () => void
+}) {
+  const [time, setTime] = useState(new Date())
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setTime(new Date()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  return (
+    <header className="topbar">
+      <div className="topbar-left">
+        <button className="icon-button mobile-menu" onClick={onMenu}>
+          <Menu size={19} />
+        </button>
+        <span className="topbar-breadcrumb">NIORYX</span>
+        <span className="breadcrumb-separator">/</span>
+        <span className="topbar-current">INTELLIGENCE WORKSPACE</span>
+      </div>
+
+      <div className="topbar-right">
+        <div className="environment-status">
+          <i />
+          <span>DEMO ENVIRONMENT</span>
+        </div>
+
+        <div className="topbar-clock">
+          <Clock3 size={14} />
+          <span>{time.toLocaleTimeString('en-GB')}</span>
+        </div>
+
+        <button
+          className="icon-button"
+          aria-label="Search"
+          onClick={onSearch}
+        >
+          <Search size={17} />
+        </button>
+
+        <div className="topbar-popover-wrap">
+          <button
+            className="icon-button notification-button"
+            aria-label="Notifications"
+            onClick={() => {
+              setNotificationsOpen(!notificationsOpen)
+              setProfileOpen(false)
+            }}
+          >
+            <Bell size={17} />
+            <i />
+          </button>
+
+          <AnimatePresence>
+            {notificationsOpen && (
+              <motion.div
+                className="topbar-popover"
+                initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8 }}
+              >
+                <div className="popover-heading">
+                  <strong>Notifications</strong>
+                  <span>03</span>
+                </div>
+
+                <div className="notification-item">
+                  <AlertTriangle size={16} />
+                  <div>
+                    <strong>Critical signal detected</strong>
+                    <span>Illustrative transaction alert</span>
+                  </div>
+                </div>
+
+                <div className="notification-item">
+                  <ShieldCheck size={16} />
+                  <div>
+                    <strong>System integrity</strong>
+                    <span>Local preview environment active</span>
+                  </div>
+                </div>
+
+                <div className="notification-item">
+                  <Activity size={16} />
+                  <div>
+                    <strong>Intelligence update</strong>
+                    <span>Demonstration data refreshed</span>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <div className="topbar-popover-wrap">
+          <button
+            className="profile-button"
+            onClick={() => {
+              setProfileOpen(!profileOpen)
+              setNotificationsOpen(false)
+            }}
+          >
+            VK
+            <ChevronDown size={12} />
+          </button>
+
+          <AnimatePresence>
+            {profileOpen && (
+              <motion.div
+                className="topbar-popover profile-popover"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+              >
+                <strong>Authenticated workspace</strong>
+                <span>NIORYX secure session</span>
+                <button
+                  onClick={() => {
+                    setProfileOpen(false)
+                    onLogout()
+                  }}
+                >
+                  Sign out
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+
+
+
 export default function App() {
+  const [, setLastFraudScreenResult] =
+    useState<FraudScreenResult | null>(null)
   const [showIntro, setShowIntro] = useState(true)
+  const [accessToken, setAccessToken] = useState<string | null>(() =>
+    sessionStorage.getItem('nioryx_access_token')
+  )
+  const [liveTransactions, setLiveTransactions] = useState<Transaction[]>([])
   const [activePage, setActivePage] = useState('Overview')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [selectedTransaction, setSelectedTransaction] =
     useState<Transaction | null>(null)
 
+  const [transactionLoading, setTransactionLoading] = useState(false)
+  const [transactionError, setTransactionError] = useState<string | null>(null)
+  const [refreshVersion, setRefreshVersion] = useState(0)
+  
+
   const enterDashboard = () => setShowIntro(false)
+  const handleLogout = () => {
+    sessionStorage.removeItem('nioryx_access_token')
+    setAccessToken(null)
+    setLiveTransactions([])
+    setSelectedTransaction(null)
+    setTransactionError(null)
+    setActivePage('Overview')
+  }
+
+  useEffect(() => {
+    if (!accessToken) return
+
+    const controller = new AbortController()
+
+    const loadTransactions = async () => {
+      setTransactionLoading(true)
+      setTransactionError(null)
+
+      try {
+        const response = await fetch(
+          '/api/v1/transactions?page=1&page_size=100',
+          {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+            signal: controller.signal,
+          }
+        )
+
+        if (response.status === 401) {
+          sessionStorage.removeItem('nioryx_access_token')
+          setAccessToken(null)
+          setLiveTransactions([])
+          setTransactionError(
+            'Your session has expired. Please sign in again.'
+          )
+          setTransactionLoading(false)
+          return
+        }
+
+        const payload = await response.json()
+
+        if (!response.ok) {
+          throw new Error(
+            payload?.error?.message ||
+            payload?.detail ||
+            'Unable to load transactions.'
+          )
+        }
+
+        if (!Array.isArray(payload.transactions)) {
+          throw new Error(
+            'The server returned an unexpected transaction response.'
+          )
+        }
+
+        const rows = payload.transactions as Array<{
+          transaction_id: string
+          merchant: string
+          amount: number
+          location: string
+          timestamp: string
+          risk_score?: number | null
+          risk_level?: string | null
+        }>
+
+        const mappedTransactions: Transaction[] = rows.map(item => {
+        const score = Number(item.risk_score ?? 0)
+
+          const level = item.risk_level
+            ? String(item.risk_level).toUpperCase()
+            : score >= 75
+              ? 'CRITICAL'
+              : score >= 50
+                ? 'HIGH'
+                : score >= 25
+                  ? 'MEDIUM'
+                  : 'LOW'
+
+          const risk: Risk =
+            level === 'CRITICAL' ? 'Critical' :
+            level === 'HIGH' ? 'High' :
+            level === 'MEDIUM' ? 'Medium' :
+            'Low'
+
+          const date = new Date(item.timestamp)
+
+          return {
+            id: String(item.transaction_id),
+            merchant: String(item.merchant),
+          category: 'Uncategorized',
+          amount: Number(item.amount),
+          location: String(item.location),
+          time: Number.isNaN(date.getTime())
+            ? '—'
+            : date.toLocaleString(),
+          risk,
+          score,
+        }
+     })
+
+        setLiveTransactions(mappedTransactions)
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setTransactionError(
+            error instanceof Error
+              ? error.message
+              : 'An unexpected error occurred while loading transactions.'
+          )
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setTransactionLoading(false)
+        }
+      }
+    }
+
+    void loadTransactions()
+
+    return () => controller.abort()
+  }, [accessToken, refreshVersion])
+
+  const refreshTransactions = () => {
+    if (!transactionLoading) {
+      setRefreshVersion(value => value + 1)
+    }
+  }
 
   const navigate = (page: string) => {
     setActivePage(page)
@@ -2624,7 +3673,10 @@ export default function App() {
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === 'k'
+      ) {
         event.preventDefault()
         setSearchOpen(value => !value)
       }
@@ -2649,6 +3701,14 @@ export default function App() {
           <Intro
             key="nioryx-intro"
             onEnter={enterDashboard}
+          />
+        ) : !accessToken ? (
+          <SignIn
+            key="nioryx-sign-in"
+            onLogin={(token) => {
+              sessionStorage.setItem('nioryx_access_token', token)
+              setAccessToken(token)
+            }}
           />
         ) : (
           <motion.div
@@ -2675,6 +3735,7 @@ export default function App() {
               <Topbar
                 onMenu={() => setSidebarOpen(true)}
                 onSearch={() => setSearchOpen(true)}
+                onLogout={handleLogout}
               />
 
               <div className="page-content">
@@ -2684,11 +3745,15 @@ export default function App() {
                       key="overview"
                       onSelectTransaction={setSelectedTransaction}
                       onNavigate={navigate}
+                      onRefresh={refreshTransactions}
+                      refreshing={transactionLoading}
+                      transactions={liveTransactions}
                     />
                   ) : activePage === 'Transactions' ? (
                     <TransactionsPage
                       key="transactions"
                       onSelectTransaction={setSelectedTransaction}
+                      transactions={liveTransactions}
                     />
                   ) : (
                     <IntelligenceWorkspace
@@ -2697,12 +3762,45 @@ export default function App() {
                     />
                   )}
                 </AnimatePresence>
+
+                {transactionLoading && (
+                  <div role="status" className="workspace-disclaimer">
+                    Loading authenticated transaction records...
+                  </div>
+                )}
+
+                {transactionError && (
+                  <div role="alert" className="workspace-disclaimer">
+                    <AlertTriangle size={14} />
+                    {transactionError}
+                    <button
+                      className="outline-button"
+                      onClick={refreshTransactions}
+                      disabled={transactionLoading}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+
+                {!transactionLoading &&
+                  !transactionError &&
+                  liveTransactions.length === 0 && (
+                    <div className="workspace-disclaimer">
+                      No transaction records have been returned by the API.
+                    </div>
+                  )}
               </div>
             </main>
 
             <TransactionDrawer
               transaction={selectedTransaction}
               onClose={() => setSelectedTransaction(null)}
+              accessToken={accessToken}
+              onScreenComplete={(result) => {
+                setLastFraudScreenResult(result)
+                setRefreshVersion(value => value + 1)
+              }}
             />
 
             <SearchOverlay
