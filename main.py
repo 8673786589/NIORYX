@@ -16,7 +16,8 @@ from fastapi import (
     Request
 )
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse, FileResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy.orm import Session
 
@@ -232,13 +233,7 @@ api_v1_router = APIRouter(
 
 @app.get("/")
 def home():
-    return {
-        "project": os.getenv("PROJECT_NAME"),
-        "owner": os.getenv("PROJECT_OWNER"),
-        "version": os.getenv("PROJECT_VERSION"),
-        "message": "Financial Fraud Intelligence Platform is running!",
-        "status": "operational"
-    }
+    return FileResponse("frontend/dist/index.html")
 
 
 @app.get("/about")
@@ -469,3 +464,5 @@ app.include_router(api_v1_router)
 
 # Register all NIORYX feature APIs.
 app.include_router(application_router)
+# Serve the built NIORYX frontend after all API routes.
+app.mount("/", StaticFiles(directory="frontend/dist", html=True), name="frontend")

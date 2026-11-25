@@ -1,1 +1,11 @@
-web: uvicorn main:app --host 0.0.0.0 --port $PORT
+services:
+  - type: web
+    name: nioryx
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && npm ci --prefix frontend && npm run build --prefix frontend
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+
+databases:
+  - name: nioryx-db
+    plan: free
