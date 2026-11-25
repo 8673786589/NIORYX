@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from database.connection import get_db
 from models.user import User
 from auth.security import decode_access_token
+from services.auth_session_service import get_valid_session
 
 
 logger = logging.getLogger("nioryx.auth")
@@ -21,18 +22,27 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(
         bearer_scheme
     ),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ) -> User:
     """
-    Identify the account associated with a valid JWT.
+    Identify the account associated with a valid JWT and persistent
+    authentication session.
 
-    Reject missing, invalid, expired, outdated, or inactive accounts.
+    Reject:
+    - Missing credentials
+    - Invalid JWTs
+    - Expired JWTs
+    - Missing session identifiers
+    - Revoked sessions
+    - Expired database sessions
+    - Inactive accounts
+    - Outdated token versions
     """
 
     unauthorized = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Authentication required or token is invalid.",
-        headers={"WWW-Authenticate": "Bearer"}
+        headers={"WWW-Authenticate": "Bearer"},
     )
 
     if credentials is None:
@@ -43,6 +53,7 @@ def get_current_user(
 
         user_id = payload.get("sub")
         token_version = payload.get("ver")
+        jti = payload.get("jti")
 
         if not isinstance(user_id, str) or not user_id.strip():
             raise unauthorized
@@ -52,6 +63,9 @@ def get_current_user(
             or not isinstance(token_version, int)
             or token_version < 0
         ):
+            raise unauthorized
+
+        if not isinstance(jti, str) or not jti.strip():
             raise unauthorized
 
     except jwt.InvalidTokenError:
@@ -69,7 +83,30 @@ def get_current_user(
     if token_version != user.token_version:
         logger.info(
             "Rejected outdated authentication token | user_id=%s",
-            user.user_id
+            user.user_id,
+        )
+        raise unauthorized
+
+    # Validate the persistent authentication session.
+    session = get_valid_session(
+        db=db,
+        jti=jti,
+        user_id=user.user_id,
+    )
+
+    if session is None:
+        logger.info(
+            "Rejected invalid or revoked authentication session | "
+            "user_id=%s",
+            user.user_id,
+        )
+        raise unauthorized
+
+    if session.token_version != user.token_version:
+        logger.info(
+            "Rejected authentication session with outdated version | "
+            "user_id=%s",
+            user.user_id,
         )
         raise unauthorized
 
@@ -82,16 +119,18 @@ def require_roles(*allowed_roles: str):
     """
 
     if not allowed_roles:
-        raise ValueError("At least one allowed role is required.")
+        raise ValueError(
+            "At least one allowed role is required."
+        )
 
     def role_checker(
-        current_user: User = Depends(get_current_user)
+        current_user: User = Depends(get_current_user),
     ) -> User:
 
         if current_user.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not have permission to access this resource."
+                detail="You do not have permission to access this resource.",
             )
 
         return current_user

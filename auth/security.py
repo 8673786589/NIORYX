@@ -25,11 +25,15 @@ if not SECRET_KEY or len(SECRET_KEY) < 32:
 # Initialize the Argon2 password hashing engine.
 password_hasher = PasswordHash.recommended()
 
+# Dummy hash used to perform password verification for
+# nonexistent accounts, reducing obvious timing differences.
+DUMMY_PASSWORD_HASH = password_hasher.hash(
+    "NIORYX-DUMMY-NOT-A-REAL-USER-PASSWORD"
+)
 
 def hash_password(password: str) -> str:
     """
     Convert a plain-text password into a secure Argon2 hash.
-    Never store the original password in the database.
     """
     return password_hasher.hash(password)
 
@@ -50,13 +54,18 @@ def verify_password(
 def create_access_token(
     subject: str,
     expires_delta: timedelta | None = None,
-    token_version: int = 0
+    token_version: int = 0,
+    jti: str | None = None,
 ) -> str:
     """
-    Create a signed JWT access token for an authenticated user.
+    Create a signed JWT access token.
 
-    The token version allows NIORYX to invalidate existing sessions
-    when an account's password or security credentials change.
+    The token includes:
+    - sub: user identifier
+    - iat: issued-at time
+    - exp: expiration time
+    - ver: account token version
+    - jti: unique persistent session identifier
     """
 
     if not subject or not subject.strip():
@@ -67,7 +76,14 @@ def create_access_token(
         or not isinstance(token_version, int)
         or token_version < 0
     ):
-        raise ValueError("Token version must be a non-negative integer.")
+        raise ValueError(
+            "Token version must be a non-negative integer."
+        )
+
+    if not jti or not jti.strip():
+        raise ValueError(
+            "A persistent session identifier (jti) is required."
+        )
 
     now = datetime.now(timezone.utc)
 
@@ -77,7 +93,9 @@ def create_access_token(
         )
 
     if expires_delta.total_seconds() <= 0:
-        raise ValueError("Token expiration must be in the future.")
+        raise ValueError(
+            "Token expiration must be in the future."
+        )
 
     expire = now + expires_delta
 
@@ -85,13 +103,14 @@ def create_access_token(
         "sub": subject,
         "iat": now,
         "exp": expire,
-        "ver": token_version
+        "ver": token_version,
+        "jti": jti,
     }
 
     token = jwt.encode(
         payload,
         SECRET_KEY,
-        algorithm=ALGORITHM
+        algorithm=ALGORITHM,
     )
 
     return token
@@ -99,8 +118,8 @@ def create_access_token(
 
 def decode_access_token(token: str) -> dict:
     """
-    Verify a JWT signature, required claims, and expiration.
-    Invalid or expired tokens raise a PyJWT exception.
+    Verify JWT signature, required claims, and expiration.
+    Invalid or expired tokens raise PyJWT exceptions.
     """
 
     payload = jwt.decode(
@@ -108,8 +127,8 @@ def decode_access_token(token: str) -> dict:
         SECRET_KEY,
         algorithms=[ALGORITHM],
         options={
-            "require": ["sub", "iat", "exp", "ver"]
-        }
+            "require": ["sub", "iat", "exp", "ver", "jti"]
+        },
     )
 
     return payload

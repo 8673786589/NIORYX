@@ -12,6 +12,8 @@ from database.connection import base, DATABASE_URL
 from models.transaction import Transaction
 from models.user import User
 from models.account_action_token import AccountActionToken
+from models.auth_session import AuthSession
+from models.login_attempt import LoginAttempt
 
 
 load_dotenv()
