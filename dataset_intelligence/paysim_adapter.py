@@ -43,7 +43,11 @@ def validate_paysim_file(path: Path) -> dict:
         )
 
     try:
-        header = pd.read_csv(path, nrows=0)
+        header = pd.read_csv(
+            path,
+            nrows=0,
+            on_bad_lines="error",
+        )
     except Exception as exc:
         raise ValueError(
             "PaySim source file could not be read."
@@ -213,6 +217,7 @@ def process_paysim(
         for chunk in pd.read_csv(
             source_path,
             chunksize=chunk_size,
+            on_bad_lines="error",
         ):
             chunk = _validate_chunk(chunk)
 

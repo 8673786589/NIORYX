@@ -1,3 +1,4 @@
+
 import csv
 import tempfile
 import unittest
@@ -213,6 +214,21 @@ class TestPaySimAdapter(unittest.TestCase):
             self.output.read_text(encoding="utf-8"),
             "previous valid output",
         )
+
+    def test_malformed_csv_row_rejected(self):
+        self.source.write_text(
+            "step,type,amount,nameOrig,nameDest,isFraud,isFlaggedFraud\n"
+            "1,TRANSFER,1000,C100,C200,1,0\n"
+            "2,CASH_OUT,500,C300,C400,0,0,EXTRA\n",
+            encoding="utf-8",
+        )
+
+        with self.assertRaises(ValueError):
+            process_paysim(
+                self.source,
+                self.output,
+                chunk_size=1,
+            )
 
     def test_empty_source_file_rejected(self):
         self.source.write_text("", encoding="utf-8")

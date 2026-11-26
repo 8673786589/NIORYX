@@ -2,6 +2,7 @@
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+from dataset_intelligence.access_routes import router as access_router
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -12,6 +13,8 @@ from dataset_intelligence.registry import (
     upsert_dataset,
     get_dataset,
 )
+from dataset_intelligence.storage import list_stored_datasets
+from dataset_intelligence.upload_routes import router as upload_router
 
 
 logger = logging.getLogger("nioryx.dataset_intelligence")
@@ -45,11 +48,58 @@ def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def get_user_identifier(user) -> str:
+    if isinstance(user, dict):
+        identifier = (
+            user.get("id")
+            or user.get("user_id")
+            or user.get("sub")
+            or user.get("email")
+        )
+    else:
+        identifier = (
+            getattr(user, "id", None)
+            or getattr(user, "user_id", None)
+            or getattr(user, "sub", None)
+            or getattr(user, "email", None)
+        )
+
+    if identifier is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Unable to identify authenticated account.",
+        )
+
+    return str(identifier)
+
+
 @router.get("")
-def list_datasets():
+def list_datasets(user=Depends(get_current_user)):
+    """List built-in datasets and datasets owned by the current user."""
+
+    owner_id = get_user_identifier(user)
+
+    registry_datasets = read_registry()
+
+    # Built-in datasets remain visible to authenticated users.
+    built_in_datasets = [
+        entry
+        for entry in registry_datasets
+        if entry.get("dataset_id") == "paysim"
+    ]
+
+    # User-uploaded datasets are visible only to their owners.
+    stored_datasets = [
+        entry
+        for entry in list_stored_datasets()
+        if entry.get("owner_id") == owner_id
+    ]
+
+    datasets = built_in_datasets + stored_datasets
+
     return {
         "success": True,
-        "datasets": read_registry(),
+        "datasets": datasets,
     }
 
 
@@ -147,3 +197,7 @@ def import_paysim():
             status_code=500,
             detail="PaySim dataset import failed.",
         ) from exc
+
+
+router.include_router(upload_router)
+router.include_router(access_router)
