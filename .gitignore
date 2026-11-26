@@ -23,3 +23,8 @@ logs/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# NIORYX local datasets and analytical artifacts
+/data/
+/datasets/
+/analytics_storage/
