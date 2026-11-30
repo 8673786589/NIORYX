@@ -15,12 +15,13 @@ import { useLiveTransactions } from './hooks/useLiveTransactions'
 import { AppShell } from './layout/AppShell'
 import { navItems } from './layout/navItems'
 import { pageTransition } from './lib/motion'
-import { IntelligenceWorkspace } from './pages/IntelligenceWorkspace'
+import { EvidencePage, InvestigationsPage, ReportsPage } from './pages/AccountPages'
+import { AiIntelligencePage, FraudIntelligencePage, GlobalActivityPage, RiskMonitoringPage } from './pages/ModulePages'
 import { OverviewDashboard } from './pages/OverviewDashboard'
 import { SignIn } from './pages/SignInPage'
 import { TransactionsPage } from './pages/TransactionsPage'
 import type { FraudScreenResult, Transaction } from './types/domain'
-import { Skeleton } from './ui'
+import { Button, Skeleton } from './ui'
 
 // Heavy pages (graph library / three.js): downloaded only when opened.
 const NetworkPage = lazy(() => import('./pages/NetworkPage'))
@@ -185,6 +186,18 @@ export default function App() {
       }
     : {}
 
+  const moduleProps = {
+    source: data.source,
+    transactions: active.transactions,
+    onSelectTransaction: setSelectedTransaction,
+  }
+  const accountProps = {
+    accessToken,
+    onSignIn: () => setSignInOpen(true),
+    liveTransactions: live.transactions,
+    onSelectTransaction: setSelectedTransaction,
+  }
+
   const page =
     activePage === 'Overview' ? (
       <OverviewDashboard
@@ -201,8 +214,25 @@ export default function App() {
       />
     ) : activePage === 'Transactions' ? (
       <TransactionsPage
-        onSelectTransaction={setSelectedTransaction}
+        source={data.source}
         transactions={active.transactions}
+        total={active.total}
+        onSelectTransaction={setSelectedTransaction}
+      />
+    ) : activePage === 'Risk monitoring' ? (
+      <RiskMonitoringPage {...moduleProps} />
+    ) : activePage === 'Fraud intelligence' ? (
+      <FraudIntelligencePage {...moduleProps} />
+    ) : activePage === 'Global activity' ? (
+      <GlobalActivityPage {...moduleProps} />
+    ) : activePage === 'AI intelligence' ? (
+      <AiIntelligencePage {...moduleProps} />
+    ) : activePage === 'Reports' ? (
+      <ReportsPage
+        source={data.source}
+        transactions={active.transactions}
+        accessToken={accessToken}
+        onSignIn={() => setSignInOpen(true)}
       />
     ) : activePage === 'Dataset Intelligence' ? (
       <Suspense fallback={<PageSkeleton label="Loading dataset intelligence" />}>
@@ -217,19 +247,26 @@ export default function App() {
         />
       </Suspense>
     ) : (
+      // Investigations / Evidence centre: account data, plus the active
+      // data source so it is visible in these modules too.
       <>
-        {/* Every other module shows the active data source too. */}
-        {active.transactions.length > 0 && (
-          <ActiveDataPanel
-            source={data.source}
-            transactions={active.transactions}
-            total={active.total}
-            module={activePage}
-            onSelect={setSelectedTransaction}
-            onNavigate={navigate}
-          />
+        {activePage === 'Evidence centre' ? (
+          <EvidencePage {...accountProps} />
+        ) : (
+          <InvestigationsPage {...accountProps} />
         )}
-        <IntelligenceWorkspace page={activePage} />
+        {active.transactions.length > 0 && (
+          <div className="mt-6">
+            <ActiveDataPanel
+              source={data.source}
+              transactions={active.transactions}
+              total={active.total}
+              module={activePage}
+              onSelect={setSelectedTransaction}
+              onNavigate={navigate}
+            />
+          </div>
+        )}
       </>
     )
 
@@ -268,7 +305,7 @@ export default function App() {
                 activePage={activePage}
                 onNavigate={navigate}
                 counts={counts}
-                signedIn={Boolean(accessToken)}
+                accessToken={accessToken}
                 onSignIn={() => setSignInOpen(true)}
                 onSignOut={handleLogout}
                 onSearch={() => setPaletteOpen(true)}
@@ -291,22 +328,18 @@ export default function App() {
 
                   {/* The Overview shows its own loading/error states. */}
                   {activePage !== 'Overview' && active.loading && (
-                    <div role="status" className="workspace-disclaimer">
+                    <p role="status" className="nx-ds m-0 mt-6 font-sans text-sm text-fg-3">
                       Loading {sourceInfo(data.source).name}…
-                    </div>
+                    </p>
                   )}
 
                   {activePage !== 'Overview' && active.error && (
-                    <div role="alert" className="workspace-disclaimer">
-                      <AlertTriangle size={14} />
-                      {active.error}
-                      <button
-                        className="outline-button"
-                        onClick={active.refresh}
-                        disabled={active.refreshing}
-                      >
+                    <div role="alert" className="nx-ds mt-6 flex flex-wrap items-center gap-3 rounded-md border border-danger/35 bg-danger/5 px-4 py-3 font-sans text-sm text-fg-2">
+                      <AlertTriangle size={16} aria-hidden="true" className="text-danger" />
+                      <span className="flex-1">{active.error}</span>
+                      <Button size="sm" onClick={active.refresh} disabled={active.refreshing}>
                         Retry
-                      </button>
+                      </Button>
                     </div>
                   )}
 
@@ -314,9 +347,9 @@ export default function App() {
                     !active.loading &&
                     !active.error &&
                     active.transactions.length === 0 && (
-                      <div className="workspace-disclaimer">
+                      <p className="nx-ds m-0 mt-6 font-sans text-sm text-fg-3">
                         No transaction records have been returned for {sourceInfo(data.source).name}.
-                      </div>
+                      </p>
                     )}
                 </div>
               </AppShell>

@@ -1,70 +1,40 @@
-import { motion } from 'framer-motion'
-import {
-  AlertTriangle
-} from 'lucide-react'
-import { SectionHeading } from '../components/SectionHeading'
-import { TransactionTable } from '../components/TransactionTable'
-import { pageVariants } from '../lib/motion'
+import type { DataSourceKey } from '../features/data/dataSources'
+import { kpis } from '../features/dashboard/metrics'
+import { PageHeader, Stat } from '../features/pages/PageHeader'
+import { TransactionList } from '../features/pages/TransactionList'
 import type { Transaction } from '../types/domain'
 
-/* ---------------- TRANSACTION PAGE ---------------- */
-
+/** Every transaction in the active source: search, filter, sort, export. */
 export function TransactionsPage({
-  onSelectTransaction,
+  source,
   transactions,
+  total,
+  onSelectTransaction,
 }: {
-  onSelectTransaction: (transaction: Transaction) => void
+  source: DataSourceKey
   transactions: Transaction[]
+  total: number
+  onSelectTransaction: (t: Transaction) => void
 }) {
-  const flaggedCount = transactions.filter(
-    transaction => transaction.risk !== 'Low'
-  ).length
-
-  const highRiskCount = transactions.filter(
-    transaction =>
-      transaction.risk === 'High' || transaction.risk === 'Critical'
-  ).length
+  const k = kpis(transactions)
 
   return (
-    <motion.div
-      className="workspace-page"
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
-      exit="exit"
-    >
-      <SectionHeading
-        eyebrow="TRANSACTION INTELLIGENCE"
-        title={<>Every movement. <span>Every signal.</span></>}
-        description="Examine authenticated account transactions, risk classifications and transaction pathways."
-      />
+    <div className="nx-ds flex flex-col gap-6 font-sans">
+      <PageHeader title="Transactions" description="Search, filter and open any transaction" source={source} />
 
-      <div className="workspace-stat-grid">
-        <div className="workspace-stat">
-          <span>Transactions loaded</span>
-          <strong>{transactions.length.toLocaleString('en-IN')}</strong>
-        </div>
+      <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Loaded" value={transactions.length.toLocaleString('en-IN')} />
+        <Stat label="In source" value={total.toLocaleString('en-IN')} />
+        <Stat label={source === 'live' ? 'Flagged' : 'Labelled fraud'} value={k.flagged.toLocaleString('en-IN')} tone={k.flagged ? 'critical' : undefined} />
+        <Stat label="Share flagged" value={`${(k.flaggedShare * 100).toFixed(1)}%`} />
+      </dl>
 
-        <div className="workspace-stat">
-          <span>Flagged transactions</span>
-          <strong>{flaggedCount.toLocaleString('en-IN')}</strong>
-        </div>
-
-        <div className="workspace-stat">
-          <span>High / critical records</span>
-          <strong>{highRiskCount.toLocaleString('en-IN')}</strong>
-        </div>
-      </div>
-
-      <TransactionTable
-        onSelect={onSelectTransaction}
+      <TransactionList
         transactions={transactions}
+        onSelect={onSelectTransaction}
+        caption="Transactions"
+        exportName={`nioryx-${source}-transactions.csv`}
       />
-
-      <div className="workspace-disclaimer">
-        <AlertTriangle size={14} />
-        Demonstration records only. No live payment network is connected.
-      </div>
-    </motion.div>
+    </div>
   )
 }

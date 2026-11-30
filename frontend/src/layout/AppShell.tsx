@@ -16,7 +16,7 @@ export function AppShell({
   activePage,
   onNavigate,
   counts,
-  signedIn,
+  accessToken,
   onSignIn,
   onSignOut,
   onSearch,
@@ -30,7 +30,7 @@ export function AppShell({
   activePage: string
   onNavigate: (page: string) => void
   counts: NavCounts
-  signedIn: boolean
+  accessToken: string | null
   onSignIn: () => void
   onSignOut: () => void
   onSearch: () => void
@@ -54,13 +54,13 @@ export function AppShell({
         Skip to content
       </a>
 
-      <Sidebar active={activePage} onNavigate={go} counts={counts} signedIn={signedIn} />
+      <Sidebar active={activePage} onNavigate={go} counts={counts} signedIn={Boolean(accessToken)} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
           page={activePage}
           onSearch={onSearch}
-          signedIn={signedIn}
+          accessToken={accessToken}
           onSignIn={onSignIn}
           onSignOut={onSignOut}
           liveStatus={liveStatus}

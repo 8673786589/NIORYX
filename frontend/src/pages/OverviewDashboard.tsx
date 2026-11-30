@@ -1,5 +1,6 @@
 import { Activity, Gauge, IndianRupee, RefreshCw, ShieldAlert } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useNow } from '../hooks/useNow'
 import { AlertFeed } from '../features/dashboard/AlertFeed'
 import { KpiCard } from '../features/dashboard/KpiCard'
 import { RecentTransactions } from '../features/dashboard/RecentTransactions'
@@ -26,16 +27,6 @@ import {
 import { sourceInfo, type DataSourceKey } from '../features/data/dataSources'
 import type { Transaction } from '../types/domain'
 import { Badge, Button, Card, ErrorState, Skeleton, cn, focusRing } from '../ui'
-
-/** Re-renders every `ms` so "updated 20s ago" stays current. */
-function useNow(ms: number) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), ms)
-    return () => window.clearInterval(timer)
-  }, [ms])
-  return now
-}
 
 function DashboardSkeleton() {
   return (

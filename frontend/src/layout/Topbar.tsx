@@ -1,8 +1,9 @@
-import { Activity, AlertTriangle, Bell, Check, ChevronDown, Clock3, Database, HelpCircle, LogIn, LogOut, Search, ShieldCheck } from 'lucide-react'
+import { Check, ChevronDown, Clock3, Database, HelpCircle, LogIn, LogOut, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NMark } from '../components/brand/NMark'
 import { dataSources, sourceInfo, type DataSourceKey } from '../features/data/dataSources'
-import { Button, DemoDataBadge, cn, focusRing } from '../ui'
+import { Button, cn, focusRing } from '../ui'
+import { NotificationsPopover } from './Notifications'
 import { Popover } from './Popover'
 
 export type LiveStatus = {
@@ -55,16 +56,11 @@ function Clock() {
   )
 }
 
-const demoNotifications = [
-  { icon: AlertTriangle, title: 'Critical signal detected', body: 'Illustrative transaction alert' },
-  { icon: ShieldCheck, title: 'System integrity', body: 'Local preview environment active' },
-  { icon: Activity, title: 'Intelligence update', body: 'Demonstration data refreshed' },
-]
 
 export function Topbar({
   page,
   onSearch,
-  signedIn,
+  accessToken,
   onSignIn,
   onSignOut,
   liveStatus,
@@ -73,7 +69,7 @@ export function Topbar({
 }: {
   page: string
   onSearch: () => void
-  signedIn: boolean
+  accessToken: string | null
   onSignIn: () => void
   onSignOut: () => void
   liveStatus: LiveStatus
@@ -173,33 +169,9 @@ export function Topbar({
           <HelpCircle size={17} aria-hidden="true" />
         </button>
 
-        <Popover
-          label="Notifications"
-          trigger={
-            <>
-              <Bell size={17} aria-hidden="true" />
-              <span aria-hidden="true" className="absolute top-2 right-2 size-1.5 rounded-full bg-gold" />
-            </>
-          }
-        >
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="m-0 font-display text-md font-medium">Notifications</p>
-            <DemoDataBadge />
-          </div>
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
-            {demoNotifications.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="flex gap-3 rounded-md p-2">
-                <Icon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-gold" />
-                <div className="min-w-0">
-                  <p className="m-0 text-sm text-fg">{title}</p>
-                  <p className="m-0 text-xs text-fg-3">{body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Popover>
+        <NotificationsPopover accessToken={accessToken} onSignIn={onSignIn} />
 
-        {signedIn ? (
+        {accessToken ? (
           <Button size="sm" variant="ghost" onClick={onSignOut} icon={<LogOut size={15} aria-hidden="true" />}>
             <span className="max-sm:sr-only">Sign out</span>
           </Button>

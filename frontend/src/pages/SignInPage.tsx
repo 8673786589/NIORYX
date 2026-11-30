@@ -2,7 +2,8 @@ import { motion } from 'framer-motion'
 import { useState } from 'react'
 import GoogleSignIn from '../components/auth/GoogleSignIn'
 import { NMark } from '../components/brand/NMark'
-import { authLinkStyle } from './authStyles'
+import { SignalField } from '../features/intro/SignalField'
+import { Button, Input, cn, focusRing } from '../ui'
 
 /* ---------------- AUTHENTICATION ---------------- */
 
@@ -115,131 +116,118 @@ export function SignIn({
     }
   }
 
-  const title = mode === 'register' ? 'CREATE ACCOUNT'
-    : mode === 'forgot' ? 'RESET PASSWORD'
-    : mode === 'resend' ? 'EMAIL VERIFICATION'
-    : 'SECURE ACCESS / NX-001'
+  const title = mode === 'register' ? 'Create your account'
+    : mode === 'forgot' ? 'Reset your password'
+    : mode === 'resend' ? 'Verify your email'
+    : 'Operator sign in'
 
-  const submitLabel = mode === 'register' ? 'CREATE SECURE ACCOUNT'
-    : mode === 'forgot' ? 'REQUEST RESET LINK'
-    : mode === 'resend' ? 'RESEND VERIFICATION'
-    : 'SECURE SIGN IN'
+  const subtitle = mode === 'register' ? 'Create a NIORYX account to screen transactions, open cases and keep evidence.'
+    : mode === 'forgot' ? 'We will email you a secure password-reset link.'
+    : mode === 'resend' ? 'We will email you a new verification link.'
+    : 'Public data stays visible to everyone. Sign in to act on it.'
+
+  const submitLabel = mode === 'register' ? 'Create account'
+    : mode === 'forgot' ? 'Send reset link'
+    : mode === 'resend' ? 'Send verification link'
+    : 'Sign in'
+
+  const link = cn('cursor-pointer rounded-sm border-0 bg-transparent p-1 text-sm text-fg-2 hover:text-fg', focusRing)
 
   return (
     <motion.main
-      className="intro-screen observer-intro nx-awakening"
+      className="nx-ds fixed inset-0 z-40 overflow-y-auto bg-ink font-sans text-fg"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.7 }}
-      style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '32px 20px', position: 'relative' }}
+      transition={{ duration: 0.4 }}
     >
-      <div className="nx-awakening-grid" />
-      <div className="nx-awakening-vignette" />
-      <div className="nx-awakening-beam" />
+      <SignalField />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_50%_50%,rgb(7_9_12/0.9),rgb(7_9_12/0.55)_60%,rgb(7_9_12/0.2))]" />
 
-      <div style={{ position: 'absolute', top: 28, left: 32, display: 'flex', alignItems: 'center', gap: 12 }}>
-        <NMark size={42} animated />
-        <span style={{ color: '#d8d5c9', fontSize: 11, letterSpacing: '2px' }}>
-          AVYRNEX LABS / PROJECT 001
-        </span>
+      <div className="relative flex min-h-full flex-col items-center justify-center gap-6 px-4 py-10">
+        <div className="flex items-center gap-3">
+          <NMark size={34} />
+          <span className="font-display text-lg font-semibold tracking-[0.2em]">NIORYX</span>
+        </div>
+
+        <motion.section
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          aria-labelledby="auth-title"
+          className="w-full max-w-md rounded-xl border border-line-strong bg-surface-1/85 p-6 shadow-overlay backdrop-blur-md sm:p-8"
+        >
+          <h1 id="auth-title" className="m-0 font-display text-2xl font-semibold">{title}</h1>
+          <p className="m-0 mt-2 mb-6 text-sm text-fg-3">{subtitle}</p>
+
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate={false}>
+            <Input
+              label="Email address"
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={event => setEmail(event.target.value)}
+              placeholder="name@company.com"
+            />
+
+            {(mode === 'login' || mode === 'register') && (
+              <Input
+                label="Password"
+                type="password"
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                required
+                minLength={mode === 'register' ? 12 : undefined}
+                value={password}
+                onChange={event => setPassword(event.target.value)}
+                placeholder={mode === 'register' ? 'At least 12 characters' : 'Your password'}
+                hint={mode === 'register' ? 'At least 12 characters. You will verify your email before signing in.' : undefined}
+              />
+            )}
+
+            {mode === 'register' && (
+              <Input
+                label="Confirm password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={12}
+                value={confirmPassword}
+                onChange={event => setConfirmPassword(event.target.value)}
+              />
+            )}
+
+            {error && (
+              <p role="alert" className="m-0 rounded-md border border-danger/35 bg-danger/5 px-3 py-2 text-sm text-fg-2">{error}</p>
+            )}
+            {message && (
+              <p role="status" className="m-0 rounded-md border border-risk-low/35 bg-risk-low/5 px-3 py-2 text-sm text-fg-2">{message}</p>
+            )}
+
+            <Button type="submit" variant="primary" loading={loading} className="w-full">
+              {loading ? 'Working…' : submitLabel}
+            </Button>
+          </form>
+
+          {mode === 'login' && <GoogleSignIn onLogin={onLogin} />}
+
+          <div className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-1 border-t border-line pt-4">
+            {mode === 'login' ? (
+              <>
+                <button type="button" onClick={() => switchMode('register')} className={link}>Create an account</button>
+                <button type="button" onClick={() => switchMode('forgot')} className={link}>Forgot password?</button>
+                <button type="button" onClick={() => switchMode('resend')} className={link}>Resend verification</button>
+              </>
+            ) : (
+              <button type="button" onClick={() => switchMode('login')} className={link}>← Back to sign in</button>
+            )}
+          </div>
+        </motion.section>
+
+        {onClose && (
+          <button type="button" onClick={onClose} className={link}>← Back to the live dashboard</button>
+        )}
       </div>
-
-      <motion.section
-        initial={{ opacity: 0, y: 22 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7 }}
-        style={{
-          position: 'relative', zIndex: 2, width: '100%', maxWidth: 430,
-          padding: '42px 36px', background: 'rgba(12, 15, 18, 0.88)',
-          border: '1px solid rgba(205, 185, 125, 0.24)', borderRadius: 12,
-          boxShadow: '0 24px 90px rgba(0,0,0,0.42)', backdropFilter: 'blur(18px)',
-        }}
-      >
-        <div style={{ color: '#cbb77c', fontSize: 10, letterSpacing: '3px', marginBottom: 14 }}>
-          {title}
-        </div>
-        <h1 style={{ color: '#f2eee3', fontSize: 34, letterSpacing: '5px', margin: '0 0 8px' }}>
-          NIORYX<span style={{ color: '#cbb77c' }}>.</span>
-        </h1>
-        <p style={{ color: '#999b9d', fontSize: 13, margin: '0 0 30px' }}>
-          {mode === 'register' ? 'Create your secure intelligence workspace account.'
-            : mode === 'forgot' ? 'Request a secure password-reset link.'
-            : mode === 'resend' ? 'Request a new email-verification link.'
-            : 'Sign in to your intelligence workspace.'}
-        </p>
-
-        <form onSubmit={handleSubmit}>
-          <label style={{ display: 'block', color: '#c8c4b8', fontSize: 11, letterSpacing: '1px', marginBottom: 9 }}>
-            EMAIL ADDRESS
-          </label>
-          <input
-            type="email" autoComplete="username" required value={email}
-            onChange={event => setEmail(event.target.value)} placeholder="name@company.com"
-            style={{ width: '100%', boxSizing: 'border-box', padding: '14px 13px', marginBottom: 22,
-              color: '#f3f0e8', background: '#111619', border: '1px solid #343a3b',
-              borderRadius: 5, outlineColor: '#cbb77c' }}
-          />
-
-          {(mode === 'login' || mode === 'register') && <>
-            <label style={{ display: 'block', color: '#c8c4b8', fontSize: 11, letterSpacing: '1px', marginBottom: 9 }}>
-              PASSWORD
-            </label>
-            <input
-              type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-              required minLength={mode === 'register' ? 12 : undefined} value={password}
-              onChange={event => setPassword(event.target.value)}
-              placeholder={mode === 'register' ? 'At least 12 characters' : 'Enter your password'}
-              style={{ width: '100%', boxSizing: 'border-box', padding: '14px 13px', marginBottom: 20,
-                color: '#f3f0e8', background: '#111619', border: '1px solid #343a3b',
-                borderRadius: 5, outlineColor: '#cbb77c' }}
-            />
-          </>}
-
-          {mode === 'register' && <>
-            <label style={{ display: 'block', color: '#c8c4b8', fontSize: 11, letterSpacing: '1px', marginBottom: 9 }}>
-              CONFIRM PASSWORD
-            </label>
-            <input
-              type="password" autoComplete="new-password" required minLength={12}
-              value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)}
-              placeholder="Confirm your password"
-              style={{ width: '100%', boxSizing: 'border-box', padding: '14px 13px', marginBottom: 20,
-                color: '#f3f0e8', background: '#111619', border: '1px solid #343a3b',
-                borderRadius: 5, outlineColor: '#cbb77c' }}
-            />
-            <p style={{ color: '#888e8f', fontSize: 11, marginTop: -8, marginBottom: 18 }}>
-              Use at least 12 characters. Email verification is required before access.
-            </p>
-          </>}
-
-          {error && <div role="alert" style={{ color: '#ff9b91', fontSize: 12, lineHeight: 1.5, marginBottom: 16 }}>{error}</div>}
-          {message && <div role="status" style={{ color: '#b7f34a', fontSize: 12, lineHeight: 1.5, marginBottom: 16 }}>{message}</div>}
-
-          <button type="submit" disabled={loading}
-            style={{ width: '100%', padding: '15px', border: '1px solid #d0bd83',
-              borderRadius: 5, background: loading ? '#817650' : '#cbb77c', color: '#111310',
-              fontSize: 11, fontWeight: 700, letterSpacing: '2px', cursor: loading ? 'wait' : 'pointer' }}>
-            {loading ? 'PROCESSING...' : submitLabel}
-          </button>
-        </form>
-
-        {mode === 'login' && <GoogleSignIn onLogin={onLogin} />}
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 20, textAlign: 'center' }}>
-          {mode === 'login' && <>
-            <button type="button" onClick={() => switchMode('forgot')} style={authLinkStyle}>FORGOT PASSWORD?</button>
-            <button type="button" onClick={() => switchMode('resend')} style={authLinkStyle}>RESEND EMAIL VERIFICATION</button>
-            <button type="button" onClick={() => switchMode('register')} style={authLinkStyle}>CREATE AN ACCOUNT</button>
-          </>}
-          {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} style={authLinkStyle}>← BACK TO SIGN IN</button>}
-          {onClose && <button type="button" onClick={onClose} style={authLinkStyle}>← BACK TO LIVE DASHBOARD</button>}
-        </div>
-
-        <p style={{ color: '#777d7e', fontSize: 10, textAlign: 'center', margin: '24px 0 0', letterSpacing: '1px' }}>
-          VERIFIED ACCOUNT ACCESS ONLY
-        </p>
-      </motion.section>
     </motion.main>
   )
 }

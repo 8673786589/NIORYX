@@ -165,7 +165,32 @@ export function amountBand(amount: number) {
   return '1,000 and over'
 }
 
-export const heatDays =['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+/**
+ * How often each risk reason appears, and how many of those
+ * transactions were flagged. Dataset label lines are left out.
+ */
+export function reasonFrequency(txs: Transaction[]) {
+  const map = new Map<string, { reason: string; count: number; flagged: number }>()
+  for (const t of txs) {
+    for (const reason of t.reasons ?? []) {
+      if (/^(Labelled fraud|Not labelled as fraud)/.test(reason)) continue
+      const row = map.get(reason) ?? { reason, count: 0, flagged: 0 }
+      row.count++
+      if (isFlagged(t)) row.flagged++
+      map.set(reason, row)
+    }
+  }
+  return [...map.values()].sort((a, b) => b.flagged - a.flagged || b.count - a.count)
+}
+
+/** Risk scores in 10-point bands (0–9, 10–19 … 90–100). */
+export function scoreHistogram(txs: Transaction[]) {
+  const bins = Array.from({ length: 10 }, (_, i) => ({ from: i * 10, to: i === 9 ? 100 : i * 10 + 9, count: 0 }))
+  for (const t of txs) bins[Math.min(9, Math.max(0, Math.floor(t.score / 10)))].count++
+  return bins
+}
+
+export const heatDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 export const heatBuckets = ['00', '03', '06', '09', '12', '15', '18', '21'] // 3-hour blocks
 
 export type HeatCell = { count: number; avgScore: number }

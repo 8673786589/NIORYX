@@ -72,7 +72,7 @@ export default function GoogleSignIn({ onLogin }: { onLogin: (token: string) => 
       })
 
       googleId.renderButton(buttonRef.current, {
-        theme: 'outline',
+        theme: 'filled_black',
         size: 'large',
         shape: 'rectangular',
         text: 'continue_with',
@@ -103,13 +103,16 @@ export default function GoogleSignIn({ onLogin }: { onLogin: (token: string) => 
   }, [onLogin])
 
   return (
-    <div style={{ marginTop: 20, textAlign: 'center' }}>
-      <div style={{ color: '#85898b', fontSize: 10, letterSpacing: '2px', marginBottom: 14 }}>
-        OR CONTINUE WITH
+    <div className="mt-5 flex flex-col items-center gap-3 text-center">
+      <div className="flex w-full items-center gap-3 text-xs text-fg-3">
+        <span aria-hidden="true" className="h-px flex-1 bg-line" />
+        or continue with
+        <span aria-hidden="true" className="h-px flex-1 bg-line" />
       </div>
-      <div ref={buttonRef} style={{ display: 'flex', justifyContent: 'center', minHeight: 42 }} />
-      {loading && <p style={{ color: '#cbb77c', fontSize: 12 }}>AUTHENTICATING...</p>}
-      {error && <p role="alert" style={{ color: '#ff9b91', fontSize: 12 }}>{error}</p>}
+      {/* Google draws its own button inside this box. */}
+      <div ref={buttonRef} className="flex min-h-11 justify-center" />
+      {loading && <p role="status" className="m-0 text-sm text-gold">Signing you in…</p>}
+      {error && <p role="alert" className="m-0 text-sm text-danger">{error}</p>}
     </div>
   )
 }

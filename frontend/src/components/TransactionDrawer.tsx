@@ -1,13 +1,8 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import {
-  AlertTriangle,
-  ArrowRight,
-  RefreshCw,
-  X
-} from 'lucide-react'
+import { AlertTriangle, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { FraudAuditListResponse, FraudAuditRecord, FraudScreenResult, Transaction } from '../types/domain'
-import { money } from '../utils/money'
+import { formatAmount } from '../features/dashboard/metrics'
+import type { FraudAuditListResponse, FraudAuditRecord, FraudScreenResult, Risk, Transaction } from '../types/domain'
+import { Badge, Button, Drawer, RiskBadge, SkeletonText, Tabs } from '../ui'
 
 export function TransactionDrawer({
   transaction,
@@ -229,377 +224,176 @@ export function TransactionDrawer({
       : date.toLocaleString()
   }
 
+  const levelToRisk = (level: string): Risk => {
+    const l = level.toUpperCase()
+    return l === 'CRITICAL' ? 'Critical' : l === 'HIGH' ? 'High' : l === 'MEDIUM' ? 'Medium' : 'Low'
+  }
+
+  const t = transaction
+
   return (
-    <AnimatePresence>
-      {transaction && (
-        <>
-          <motion.div
-            className="drawer-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-          />
+    <Drawer open={Boolean(t)} onClose={onClose} title={t ? `Transaction ${t.id}` : 'Transaction'}>
+      {t && (
+        // key: opening another transaction starts fresh on the Details tab.
+        <div key={t.id} className="nx-ds flex flex-col gap-5 font-sans">
+          <div className="flex flex-wrap items-center gap-2">
+            <RiskBadge level={t.risk} />
+            {isDataset ? <Badge tone="info">Research dataset</Badge> : <Badge tone="signal">Live</Badge>}
+            {!isDataset && <span className="font-mono text-xs text-fg-3">Score {t.score} / 100</span>}
+          </div>
 
-          <motion.aside
-            className="transaction-drawer"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-          >
-            <div className="drawer-header">
-              <div>
-                <span className="panel-eyebrow">
-                  TRANSACTION RECORD
-                </span>
-                <h2>Transaction intelligence</h2>
-              </div>
+          <p className="m-0 font-display text-3xl text-fg tabular-nums">
+            {formatAmount(t.amount, t.currency)}
+          </p>
 
-              <button
-                className="icon-button"
-                onClick={onClose}
-                aria-label="Close transaction drawer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="drawer-reference">
-              <span>REFERENCE ID</span>
-              <strong>{transaction.id}</strong>
-            </div>
-
-            <div className="drawer-details">
-              <div>
-                <span>Merchant</span>
-                <strong>{transaction.merchant}</strong>
-              </div>
-
-              <div>
-                <span>Category</span>
-                <strong>{transaction.category}</strong>
-              </div>
-
-              <div>
-                <span>Amount</span>
-                <strong>{money(transaction.amount)}</strong>
-              </div>
-
-              <div>
-                <span>Location</span>
-                <strong>{transaction.location}</strong>
-              </div>
-
-              <div>
-                <span>Recorded time</span>
-                <strong>{transaction.time}</strong>
-              </div>
-
-              <div>
-                <span>Data environment</span>
-                <strong>{transaction.sourceLabel ?? 'NIORYX database'}</strong>
-              </div>
-            </div>
-
-            {isDataset ? (
-              <div className="drawer-screening-section">
-                <div className="panel-eyebrow">DATASET LABEL</div>
-                <h3>{transaction.risk === 'Critical' ? 'Labelled as fraud' : 'Not labelled as fraud'}</h3>
-                {transaction.reasons?.length ? (
-                  <ul>
-                    {transaction.reasons.map((reason, index) => (
-                      <li key={index}>{reason}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                <p className="workspace-disclaimer">
-                  This row comes from a built-in research dataset, not the NIORYX
-                  database. Its label is the dataset&apos;s ground truth, so it
-                  cannot be screened or audited here.
-                </p>
-              </div>
-            ) : (
-            <>
-            <div className="drawer-screening-section">
-              <div className="panel-eyebrow">
-                FRAUD INTELLIGENCE ASSESSMENT
-              </div>
-
-              <button
-                className="primary-button drawer-action"
-                onClick={() => void screenTransaction()}
-                disabled={screening}
-              >
-                {screening
-                  ? 'SCREENING TRANSACTION...'
-                  : 'RUN FRAUD SCREENING'}
-                <ArrowRight size={15} />
-              </button>
-
-              {screenError && (
-                <div role="alert" className="workspace-disclaimer">
-                  <AlertTriangle size={14} />
-                  {screenError}
-                </div>
-              )}
-
-              {screenResult && (
-                <div className="screen-result">
-                  <div className="drawer-reference">
-                    <span>ASSESSMENT SCORE</span>
-                    <strong>
-                      {screenResult.risk_score} / 100
-                    </strong>
+          <Tabs
+            label="Transaction sections"
+            items={[
+              {
+                id: 'details',
+                label: 'Details',
+                content: (
+                  <div className="flex flex-col gap-4">
+                    <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                      {[
+                        ['Counterparty', t.merchant],
+                        ['Account', t.account ?? '—'],
+                        ['Type / category', t.category],
+                        ['Location', t.location],
+                        ['Time', t.time],
+                        ['Source', t.sourceLabel ?? 'NIORYX database'],
+                      ].map(([label, value]) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="text-xs text-fg-3">{label}</dt>
+                          <dd className="m-0 truncate text-fg" title={value}>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div>
+                      <p className="m-0 mb-2 text-xs text-fg-3">{isDataset ? 'Dataset label and facts' : 'Why it was scored this way'}</p>
+                      {t.reasons?.length ? (
+                        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                          {t.reasons.map((reason, i) => (
+                            <li key={i} className="flex gap-2 text-sm text-fg-2">
+                              <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-signal" />
+                              {reason}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="m-0 text-sm text-fg-3">No reasons recorded.</p>
+                      )}
+                    </div>
                   </div>
-
-                  <div className="drawer-details">
-                    <div>
-                      <span>Risk level</span>
-                      <strong>{screenResult.risk_level}</strong>
-                    </div>
-
-                    <div>
-                      <span>Engine version</span>
-                      <strong>{screenResult.engine_version}</strong>
-                    </div>
-
-                    {screenResult.audit_id && (
-                      <div>
-                        <span>Audit ID</span>
-                        <strong>{screenResult.audit_id}</strong>
+                ),
+              },
+              {
+                id: 'screening',
+                label: 'Screening',
+                content: isDataset ? (
+                  <p className="m-0 text-sm text-fg-2">
+                    This row comes from a built-in research dataset, not the NIORYX database. Its label is the
+                    dataset&apos;s ground truth, so it cannot be screened here.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    <p className="m-0 text-sm text-fg-2">Run the rule-based risk engine on this transaction again and record an audit.</p>
+                    <Button variant="primary" loading={screening} onClick={() => void screenTransaction()} icon={<ShieldCheck size={16} aria-hidden="true" />}>
+                      {screening ? 'Screening…' : accessToken ? 'Run fraud screening' : 'Sign in to screen'}
+                    </Button>
+                    {screenError && (
+                      <p role="alert" className="m-0 rounded-md border border-danger/35 bg-danger/5 px-3 py-2 text-sm text-fg-2">
+                        {screenError}
+                      </p>
+                    )}
+                    {screenResult && (
+                      <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface-2 p-4" role="status">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="font-display text-2xl text-fg tabular-nums">{screenResult.risk_score} / 100</span>
+                          <RiskBadge level={levelToRisk(screenResult.risk_level)} />
+                        </div>
+                        <p className="m-0 font-mono text-xs text-fg-3">
+                          Engine {screenResult.engine_version}{screenResult.audit_id ? ` · audit ${screenResult.audit_id}` : ''}
+                        </p>
+                        {screenResult.reasons?.length ? (
+                          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-fg-2">
+                            {screenResult.reasons.map((reason, i) => <li key={i}>{reason}</li>)}
+                          </ul>
+                        ) : (
+                          <p className="m-0 text-sm text-fg-3">No assessment reasons returned.</p>
+                        )}
+                        <p className="m-0 text-xs text-fg-3">
+                          {screenResult.disclaimer || 'Rule-based risk assessment, not a calibrated probability of fraud.'}
+                        </p>
                       </div>
                     )}
                   </div>
-
-                  <div>
-                    <span className="panel-eyebrow">
-                      ASSESSMENT REASONS
-                    </span>
-
-                    {screenResult.reasons?.length ? (
-                      <ul>
-                        {screenResult.reasons.map(
-                          (reason, index) => (
-                            <li key={index}>{reason}</li>
-                          )
-                        )}
-                      </ul>
-                    ) : (
-                      <p>No assessment reasons returned.</p>
+                ),
+              },
+              {
+                id: 'audit',
+                label: 'Audit trail',
+                content: isDataset ? (
+                  <p className="m-0 text-sm text-fg-2">Research dataset rows have no audit trail.</p>
+                ) : !accessToken ? (
+                  <p className="m-0 text-sm text-fg-2">Sign in to see this transaction&apos;s screening history.</p>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {auditLoading && <SkeletonText lines={3} label="Loading audit history" />}
+                    {auditError && <p role="alert" className="m-0 text-sm text-danger">{auditError}</p>}
+                    {!auditLoading && !auditError && auditHistory.length === 0 && (
+                      <p className="m-0 text-sm text-fg-3">No screenings recorded yet.</p>
                     )}
-                  </div>
-
-                  <p className="workspace-disclaimer">
-                    {screenResult.disclaimer ||
-                      'Rule-based risk assessment, not a calibrated probability of fraud.'}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* PACKAGE 6: AUDIT HISTORY */}
-
-            <section className="drawer-screening-section">
-              <div className="panel-eyebrow">
-                FRAUD INTELLIGENCE / AUDIT TRAIL
-              </div>
-
-              <h3>Screening history</h3>
-
-              <p>
-                Historical assessments recorded for this transaction.
-              </p>
-
-              {auditLoading && (
-                <div className="workspace-disclaimer">
-                  <RefreshCw size={14} />
-                  Loading audit history...
-                </div>
-              )}
-
-              {auditError && (
-                <div role="alert" className="workspace-disclaimer">
-                  <AlertTriangle size={14} />
-                  {auditError}
-                </div>
-              )}
-
-              {!auditLoading &&
-                !auditError &&
-                auditHistory.length === 0 && (
-                  <div className="workspace-disclaimer">
-                    No audit records found for this transaction.
-                  </div>
-                )}
-
-              {auditHistory.map((audit, index) => (
-                <div
-                  className="screen-result"
-                  key={audit.audit_id}
-                  style={{ marginTop: 14 }}
-                >
-                  <div className="drawer-reference">
-                    <span>
-                      ASSESSMENT {index + 1}
-                    </span>
-                    <strong>
-                      {audit.risk_score} / 100
-                    </strong>
-                  </div>
-
-                  <div className="drawer-details">
-                    <div>
-                      <span>Risk level</span>
-                      <strong>{audit.risk_level}</strong>
-                    </div>
-
-                    <div>
-                      <span>Engine version</span>
-                      <strong>{audit.engine_version}</strong>
-                    </div>
-
-                    <div>
-                      <span>Recorded</span>
-                      <strong>
-                        {formatAuditDate(audit.analyzed_at)}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <button
-                    className="outline-button"
-                    onClick={() =>
-                      void loadAuditDetail(audit.audit_id)
-                    }
-                    disabled={auditDetailLoading}
-                  >
-                    {auditDetailLoading
-                      ? 'LOADING AUDIT...'
-                      : 'VIEW FULL AUDIT'}
-                    <ArrowRight size={14} />
-                  </button>
-                </div>
-              ))}
-            </section>
-
-            {/* FULL AUDIT DETAIL */}
-
-            {selectedAudit && (
-              <section className="screen-result">
-                <div className="panel-eyebrow">
-                  FULL AUDIT RECORD
-                </div>
-
-                <div className="drawer-reference">
-                  <span>RISK SCORE</span>
-                  <strong>
-                    {selectedAudit.risk_score} / 100
-                  </strong>
-                </div>
-
-                <div className="drawer-details">
-                  <div>
-                    <span>Audit ID</span>
-                    <strong>{selectedAudit.audit_id}</strong>
-                  </div>
-
-                  <div>
-                    <span>Transaction ID</span>
-                    <strong>{selectedAudit.transaction_id}</strong>
-                  </div>
-
-                  <div>
-                    <span>Risk level</span>
-                    <strong>{selectedAudit.risk_level}</strong>
-                  </div>
-
-                  <div>
-                    <span>Engine version</span>
-                    <strong>{selectedAudit.engine_version}</strong>
-                  </div>
-
-                  <div>
-                    <span>Analysis time</span>
-                    <strong>
-                      {formatAuditDate(selectedAudit.analyzed_at)}
-                    </strong>
-                  </div>
-                </div>
-
-                <div>
-                  <span className="panel-eyebrow">
-                    RECORDED REASONS
-                  </span>
-
-                  {selectedAudit.reasons?.length ? (
-                    <ul>
-                      {selectedAudit.reasons.map(
-                        (reason, index) => (
-                          <li key={index}>{reason}</li>
-                        )
-                      )}
+                    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                      {auditHistory.map((audit) => (
+                        <li key={audit.audit_id} className="rounded-lg border border-line bg-surface-2 p-3">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="font-mono text-sm text-fg tabular-nums">{audit.risk_score} / 100</span>
+                            <RiskBadge level={levelToRisk(audit.risk_level)} />
+                          </div>
+                          <p className="m-0 mt-1 font-mono text-xs text-fg-3">
+                            {formatAuditDate(audit.analyzed_at)} · engine {audit.engine_version}
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="mt-2 -ml-2"
+                            loading={auditDetailLoading && selectedAudit?.audit_id !== audit.audit_id}
+                            onClick={() => void loadAuditDetail(audit.audit_id)}
+                          >
+                            View full audit
+                          </Button>
+                        </li>
+                      ))}
                     </ul>
-                  ) : (
-                    <p>No recorded reasons.</p>
-                  )}
-                </div>
-
-                <div style={{ marginTop: 20 }}>
-                  <span className="panel-eyebrow">
-                    RISK FACTORS
-                  </span>
-
-                  <pre
-                    style={{
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      overflowX: 'auto',
-                      fontSize: 11,
-                      lineHeight: 1.6,
-                      padding: 14,
-                      borderRadius: 8,
-                      background: 'rgba(10,12,15,0.75)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                    }}
-                  >
-                    {JSON.stringify(
-                      selectedAudit.risk_factors,
-                      null,
-                      2
+                    {selectedAudit && (
+                      <section aria-label="Full audit record" className="flex flex-col gap-3 rounded-lg border border-signal/30 bg-surface-2 p-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="m-0 font-mono text-xs text-fg-3">Audit {selectedAudit.audit_id}</p>
+                          <Button size="sm" variant="ghost" onClick={() => setSelectedAudit(null)}>Close</Button>
+                        </div>
+                        {selectedAudit.reasons?.length ? (
+                          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-fg-2">
+                            {selectedAudit.reasons.map((reason, i) => <li key={i}>{reason}</li>)}
+                          </ul>
+                        ) : null}
+                        <pre className="m-0 max-h-56 overflow-auto rounded-md bg-ink p-3 font-mono text-xs text-fg-2">
+                          {JSON.stringify(selectedAudit.risk_factors, null, 2)}
+                        </pre>
+                      </section>
                     )}
-                  </pre>
-                </div>
+                  </div>
+                ),
+              },
+            ]}
+          />
 
-                <button
-                  className="outline-button"
-                  onClick={() => setSelectedAudit(null)}
-                >
-                  CLOSE AUDIT DETAIL
-                </button>
-              </section>
-            )}
-            </>
-            )}
-
-            <div className="drawer-notice">
-              <AlertTriangle size={16} />
-              <p>
-                NIORYX risk scores are indicators generated by a
-                rule-based engine. They are not calibrated fraud
-                probabilities or automatic financial decisions.
-              </p>
-            </div>
-
-            <button
-              className="primary-button drawer-action"
-              onClick={onClose}
-            >
-              CLOSE RECORD <ArrowRight size={15} />
-            </button>
-          </motion.aside>
-        </>
+          <p className="m-0 flex gap-2 rounded-md bg-surface-2 p-3 text-xs text-fg-3">
+            <AlertTriangle size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+            NIORYX risk scores are indicators from a rule-based engine, not calibrated fraud probabilities or automatic financial decisions.
+          </p>
+        </div>
       )}
-    </AnimatePresence>
+    </Drawer>
   )
 }

@@ -1,4 +1,4 @@
-﻿
+
 import { useEffect, useMemo, useState } from "react"
 import {
   Database,
@@ -12,6 +12,7 @@ import {
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls } from "@react-three/drei"
 import datasetService from "../services/datasetService"
+import { Button, Card, SkeletonText, cn, focusRing } from "../ui"
 import type {
   DatasetRecord,
   DatasetTransactionsResponse,
@@ -33,6 +34,18 @@ type RecordsResponse = Partial<
   transactions?: Row[]
   pages?: number
   total_records?: number
+}
+
+/**
+ * Fraud label, whatever the dataset calls the column:
+ * is_fraud / fraud (BankSim, uploads), isFraud (PaySim), Class (Credit Card).
+ * BankSim wraps values in quotes ('1'), so those are stripped first.
+ */
+function isFraudRow(row: Row) {
+  return ['is_fraud', 'fraud', 'isFraud', 'Class'].some((key) => {
+    const value = row?.[key]
+    return value === true || value === 1 || String(value ?? '').replace(/'/g, '') === '1'
+  })
 }
 
 function errorMessage(e: unknown, fallback: string) {
@@ -101,13 +114,7 @@ function DataCloud({
 
         if (![x, y, z].every(Number.isFinite)) return null
 
-        const fraud =
-          row?.is_fraud === true ||
-          row?.is_fraud === 1 ||
-          row?.is_fraud === "1" ||
-          row?.fraud === true ||
-          row?.fraud === 1 ||
-          row?.fraud === "1"
+        const fraud = isFraudRow(row)
 
         return (
           <mesh
@@ -120,8 +127,8 @@ function DataCloud({
           >
             <sphereGeometry args={[0.055, 12, 12]} />
             <meshStandardMaterial
-              color={fraud ? "#ff4545" : "#58a6ff"}
-              emissive={fraud ? "#ff2525" : "#164c85"}
+              color={fraud ? "#ff6b78" : "#5ee6d8"}
+              emissive={fraud ? "#ff2a3d" : "#0f5a54"}
               emissiveIntensity={0.35}
             />
           </mesh>
@@ -262,16 +269,7 @@ export default function DatasetIntelligence() {
     let fraudCount = 0
 
     for (const row of rows) {
-      if (
-        row.is_fraud === true ||
-        row.is_fraud === 1 ||
-        row.is_fraud === "1" ||
-        row.fraud === true ||
-        row.fraud === 1 ||
-        row.fraud === "1"
-      ) {
-        fraudCount++
-      }
+      if (isFraudRow(row)) fraudCount++
     }
 
     return {
@@ -343,274 +341,217 @@ export default function DatasetIntelligence() {
     activeRecords?.total_records ??
     rows.length
 
-  return (
-    <section className="dataset-workspace">
-      <header className="dataset-main-panel">
-        <div>
-          <h2>Dataset Intelligence</h2>
-          <p>Explore, analyze and visualize transaction datasets.</p>
-        </div>
+  const fieldClass =
+    'h-10 rounded-md border border-line-strong bg-surface-2 px-3 font-sans text-sm text-fg outline-none focus:border-signal focus:shadow-glow-signal'
 
-        <button
-          className="dataset-refresh-button"
-          type="button"
-          onClick={() => setRefreshKey((v) => v + 1)}
-          disabled={loading}
-        >
-          <RefreshCw size={16} />
-          Refresh
-        </button>
+  return (
+    <section className="nx-ds flex flex-col gap-6 font-sans text-fg">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="m-0 font-display text-3xl font-semibold">Dataset Intelligence</h1>
+          <p className="m-0 text-sm text-fg-3">Explore the built-in research datasets, or upload your own CSV (sign in required).</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label
+            className={cn(
+              'inline-flex h-9 cursor-pointer items-center gap-2 rounded-md bg-gold px-3 text-sm font-medium text-on-accent hover:bg-gold-strong',
+              'focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal',
+              uploading && 'cursor-wait opacity-60'
+            )}
+          >
+            <Upload size={15} aria-hidden="true" />
+            {uploading ? 'Uploading…' : 'Upload CSV'}
+            <input
+              type="file"
+              accept=".csv"
+              className="sr-only"
+              disabled={uploading}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) handleUpload(file)
+                e.target.value = ""
+              }}
+            />
+          </label>
+          <Button size="sm" onClick={() => setRefreshKey((v) => v + 1)} disabled={loading} icon={<RefreshCw size={14} aria-hidden="true" />}>
+            Refresh
+          </Button>
+        </div>
       </header>
 
       {error && (
-        <div className="dataset-error">
-          <AlertCircle size={18} />
+        <p role="alert" className="m-0 flex items-center gap-2 rounded-md border border-danger/35 bg-danger/5 px-4 py-2 text-sm text-fg-2">
+          <AlertCircle size={16} aria-hidden="true" className="shrink-0 text-danger" />
           {error}
-        </div>
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="m-0 rounded-md border border-risk-low/35 bg-risk-low/5 px-4 py-2 text-sm text-fg-2">{notice}</p>
       )}
 
-      {notice && <div className="dataset-notice">{notice}</div>}
-
-      <div className="dataset-main-panel">
-        <label className="dataset-upload-button">
-          <Upload size={18} />
-          {uploading ? "Uploading..." : "Upload CSV"}
-
-          <input
-            type="file"
-            accept=".csv"
-            hidden
-            disabled={uploading}
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              if (file) handleUpload(file)
-              e.target.value = ""
-            }}
-          />
-        </label>
-      </div>
-
-      <div className="dataset-summary-grid">
-        <div className="dataset-summary-card">
-          <span>Datasets</span>
-          <strong>{datasets.length}</strong>
-        </div>
-
-        <div className="dataset-summary-card">
-          <span>Total Records</span>
-          <strong>{Number(totalRecords).toLocaleString()}</strong>
-        </div>
-
-        <div className="dataset-summary-card">
-          <span>Visible Records</span>
-          <strong>{stats.count}</strong>
-        </div>
-
-        <div className="dataset-summary-card">
-          <span>Numeric Features</span>
-          <strong>{stats.numericCount}</strong>
-        </div>
-      </div>
-
-      <div className="dataset-main-panel">
-        <h3>Available Datasets</h3>
-
-        <div className="dataset-list">
-          {datasets.map((d) => (
-            <button
-              type="button"
-              key={d.dataset_id}
-              className={
-                String(d.dataset_id) === selected
-                  ? "dataset-list-item active"
-                  : "dataset-list-item"
-              }
-              onClick={() => {
-                setSelected(String(d.dataset_id))
-                setPage(1)
-                setRecords(null)
-              }}
-            >
-              <Database size={18} />
-              <span>
-                {d.name ?? d.filename ?? `Dataset ${d.dataset_id}`}
-              </span>
-            </button>
-          ))}
-
-          {!datasets.length && (
-            <p>No datasets available. Upload a CSV to begin.</p>
-          )}
-        </div>
-      </div>
-
-      <div className="dataset-main-panel">
-        <div className="dataset-explorer-header">
-          <h3>Dataset Explorer</h3>
-
-          <div className="dataset-search">
-            <Search size={16} />
-
-            <input
-              value={searchInput}
-              placeholder="Search records..."
-              onChange={(e) => setSearchInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") applySearch()
-              }}
-            />
-
-            <button type="button" onClick={applySearch}>
-              Search
-            </button>
+      <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          ['Datasets', datasets.length.toLocaleString('en-IN')],
+          ['Total records', Number(totalRecords).toLocaleString('en-IN')],
+          ['Visible records', stats.count.toLocaleString('en-IN')],
+          ['Numeric features', stats.numericCount.toLocaleString('en-IN')],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-lg border border-line bg-surface-1 px-4 py-3">
+            <dt className="text-xs text-fg-3">{label}</dt>
+            <dd className="m-0 font-display text-xl text-fg tabular-nums">{value}</dd>
           </div>
-        </div>
+        ))}
+      </dl>
 
-        {loading && <p>Loading records...</p>}
+      <Card title="Available datasets" subtitle="Built-in research datasets first, then your uploads">
+        {datasets.length === 0 ? (
+          <p className="m-0 text-sm text-fg-3">No datasets available. Upload a CSV to begin.</p>
+        ) : (
+          <div role="group" aria-label="Choose a dataset" className="flex flex-wrap gap-2">
+            {datasets.map((d) => {
+              const active = String(d.dataset_id) === selected
+              return (
+                <button
+                  type="button"
+                  key={d.dataset_id}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setSelected(String(d.dataset_id))
+                    setPage(1)
+                    setRecords(null)
+                  }}
+                  className={cn(
+                    'inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm',
+                    active ? 'border-signal/50 bg-surface-3 text-fg' : 'border-line bg-surface-2 text-fg-2 hover:text-fg',
+                    focusRing
+                  )}
+                >
+                  <Database size={15} aria-hidden="true" className={active ? 'text-signal' : 'text-fg-3'} />
+                  {d.name ?? d.filename ?? `Dataset ${d.dataset_id}`}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </Card>
 
-        <div className="dataset-table-wrap">
-          <table className="dataset-table">
-            <thead>
-              <tr>
-                {columns.map((column: string) => (
-                  <th key={column}>{column}</th>
-                ))}
-              </tr>
-            </thead>
-
-            <tbody>
-              {rows.map((row, i) => (
-                <tr key={i}>
-                  {columns.map((column: string) => (
-                    <td key={column}>
-                      {row?.[column] == null
-                        ? "—"
-                        : typeof row[column] === "object"
-                          ? JSON.stringify(row[column])
-                          : String(row[column])}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-
-              {!rows.length && !loading && (
+      <Card
+        title="Dataset explorer"
+        subtitle={activeDataset ? `${activeDataset.name ?? activeDataset.dataset_id} · page ${page} of ${totalPages}` : 'Choose a dataset above'}
+        actions={
+          <form
+            role="search"
+            className="flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              applySearch()
+            }}
+          >
+            <label className="relative">
+              <span className="sr-only">Search records</span>
+              <Search size={15} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-3" />
+              <input value={searchInput} placeholder="Search records…" onChange={(e) => setSearchInput(e.target.value)} className={cn(fieldClass, 'w-56 pl-9')} />
+            </label>
+            <Button size="sm" type="submit">Search</Button>
+          </form>
+        }
+      >
+        {loading && <SkeletonText lines={4} label="Loading records" />}
+        {!loading && (
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="w-full border-collapse text-left text-sm text-fg-2">
+              <caption className="sr-only">Dataset records</caption>
+              <thead className="bg-surface-2">
                 <tr>
-                  <td colSpan={Math.max(columns.length, 1)}>
-                    No records found.
-                  </td>
+                  {columns.map((column: string) => (
+                    <th key={column} scope="col" className="px-3 py-2.5 font-mono text-xs font-medium whitespace-nowrap text-fg-3">{column}</th>
+                  ))}
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {rows.map((row, i) => (
+                  <tr key={i} className="hover:bg-surface-3/60">
+                    {columns.map((column: string) => (
+                      <td key={column} className="border-t border-line px-3 py-2 font-mono text-xs whitespace-nowrap">
+                        {row?.[column] == null
+                          ? "—"
+                          : typeof row[column] === "object"
+                            ? JSON.stringify(row[column])
+                            : String(row[column])}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                {!rows.length && (
+                  <tr>
+                    <td colSpan={Math.max(columns.length, 1)} className="px-3 py-6 text-center text-fg-3">No records found.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-        <div className="dataset-pagination">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            <ChevronLeft size={16} />
-            Previous
-          </button>
+        <nav aria-label="Pages" className="mt-3 flex items-center justify-between gap-3 text-sm text-fg-3">
+          <span>Page {page} of {totalPages}</span>
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} icon={<ChevronLeft size={14} aria-hidden="true" />}>
+              Previous
+            </Button>
+            <Button size="sm" variant="ghost" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
+              Next <ChevronRight size={14} aria-hidden="true" />
+            </Button>
+          </div>
+        </nav>
+      </Card>
 
-          <span>
-            Page {page} of {totalPages}
-          </span>
-
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-          >
-            Next
-            <ChevronRight size={16} />
-          </button>
-        </div>
-      </div>
-
-      <div className="dataset-main-panel dataset-3d-panel">
-        <div>
-          <h3>3D Data Intelligence</h3>
-          <p>
-            Each plotted point represents a transaction record from the currently
-            loaded page.
-          </p>
-        </div>
-
+      <Card
+        title="3D data intelligence"
+        subtitle="Each point is one record from the loaded page. Red points are labelled fraud."
+      >
         {numericColumns.length >= 1 && rows.length > 0 ? (
-          <>
-            <div className="dataset-axis-controls">
-              <label>
-                X Axis
-                <select value={xKey} onChange={(e) => setXKey(e.target.value)}>
-                  {numericColumns.map((c: string) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Y Axis
-                <select value={yKey} onChange={(e) => setYKey(e.target.value)}>
-                  {numericColumns.map((c: string) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Z Axis
-                <select value={zKey} onChange={(e) => setZKey(e.target.value)}>
-                  {numericColumns.map((c: string) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap gap-3">
+              {([
+                ['X axis', xKey, setXKey],
+                ['Y axis', yKey, setYKey],
+                ['Z axis', zKey, setZKey],
+              ] as const).map(([label, value, set]) => (
+                <label key={label} className="flex flex-col gap-1 text-xs text-fg-3">
+                  {label}
+                  <select value={value} onChange={(e) => set(e.target.value)} className={fieldClass}>
+                    {numericColumns.map((c: string) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
             </div>
 
-            <div className="dataset-3d-canvas">
+            <div className="h-[420px] overflow-hidden rounded-lg border border-line bg-ink" role="img" aria-label={`3D scatter of ${rows.length} records on ${xKey}, ${yKey} and ${zKey}. Drag to rotate, scroll to zoom.`}>
               <Canvas camera={{ position: [7, 7, 7], fov: 50 }}>
                 <ambientLight intensity={1.4} />
                 <directionalLight position={[5, 5, 5]} intensity={2} />
-                <gridHelper args={[10, 10]} />
+                <gridHelper args={[10, 10, '#2a3340', '#18202a']} />
                 <axesHelper args={[3]} />
-
-                <DataCloud
-                  rows={rows}
-                  xKey={xKey}
-                  yKey={yKey}
-                  zKey={zKey}
-                />
-
+                <DataCloud rows={rows} xKey={xKey} yKey={yKey} zKey={zKey} />
                 <OrbitControls />
               </Canvas>
             </div>
 
-            <div className="dataset-3d-legend">
-              <span>● Each point = one visible transaction</span>
-              <span>{rows.length} records plotted</span>
-            </div>
-          </>
+            <p className="m-0 flex flex-wrap gap-4 text-xs text-fg-3">
+              <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full bg-signal" />Record</span>
+              <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full bg-risk-critical" />Labelled fraud</span>
+              <span>{rows.length} records plotted · drag to rotate · scroll to zoom</span>
+            </p>
+          </div>
         ) : (
-          <p>
-            At least one numeric feature is required to generate the
-            visualization.
-          </p>
+          <p className="m-0 text-sm text-fg-3">At least one numeric column is needed to draw the 3D view.</p>
         )}
-
-        <div className="dataset-analysis-note">
-          <strong>Analysis scope:</strong> This visualization currently analyzes
-          the loaded page, not the entire dataset. Use pagination to explore
-          additional records.
-        </div>
-      </div>
+        <p className="m-0 mt-4 text-xs text-fg-3">
+          The 3D view and table show the loaded page only, not the whole dataset. Use the page buttons to explore more rows.
+        </p>
+      </Card>
     </section>
   )
 }
