@@ -8,9 +8,10 @@ const keys: DataSourceKey[] = ['live', 'paysim', 'banksim', 'creditcard']
 function savedSource(): DataSourceKey {
   try {
     const value = localStorage.getItem(STORAGE_KEY) as DataSourceKey | null
-    return value && keys.includes(value) ? value : 'live'
+    // Default: PaySim, so a first visit opens on the full 6.36M-row dataset.
+    return value && keys.includes(value) ? value : 'paysim'
   } catch {
-    return 'live'
+    return 'paysim'
   }
 }
 

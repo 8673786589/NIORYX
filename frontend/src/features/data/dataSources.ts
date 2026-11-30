@@ -47,7 +47,7 @@ const money = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 
 
 type Row = Record<string, unknown>
 
-function fromPaySim(row: Row, n: number): Transaction {
+export function fromPaySim(row: Row, n: number | string): Transaction {
   const fraud = clean(row.isFraud) === '1'
   const oldOrig = num(row.oldbalanceOrg)
   const newOrig = num(row.newbalanceOrig)

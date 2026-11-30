@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from auth.dependencies import get_current_user, get_optional_user
 from dataset_intelligence.builtin_datasets import list_builtin_datasets
 from dataset_intelligence.paysim_adapter import process_paysim
+from dataset_intelligence.paysim_summary import get_summary as get_paysim_summary
 from dataset_intelligence.registry import (
     read_registry,
     upsert_dataset,
@@ -220,6 +221,25 @@ def import_paysim():
             status_code=500,
             detail="PaySim dataset import failed.",
         ) from exc
+
+
+# --------------------------------------------------
+# PAYSIM WHOLE-FILE SUMMARY (public, read-only)
+# --------------------------------------------------
+
+@router.get("/paysim/summary")
+def paysim_summary():
+    # Plain `def` so FastAPI runs it in a worker thread; the first call
+    # reads the full CSV (slow), later calls read the JSON cache (fast).
+    summary = get_paysim_summary()
+
+    if summary is None:
+        raise HTTPException(
+            status_code=404,
+            detail="PaySim source file is not available on this server.",
+        )
+
+    return {"success": True, "summary": summary}
 
 
 # --------------------------------------------------

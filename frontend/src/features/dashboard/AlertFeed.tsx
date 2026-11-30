@@ -10,7 +10,11 @@ export function AlertFeed({
   now,
   onSelect,
   onViewAll,
+  title = 'Alert feed',
+  subtitle = 'Newest high and critical risk transactions',
 }: {
+  title?: string
+  subtitle?: string
   alerts: Transaction[]
   totalFlagged: number
   now: number
@@ -19,10 +23,10 @@ export function AlertFeed({
 }) {
   return (
     <Card
-      title="Alert feed"
-      subtitle="Newest high and critical risk transactions"
+      title={title}
+      subtitle={subtitle}
       glow={alerts.some((a) => a.risk === 'Critical') ? 'critical' : 'none'}
-      actions={totalFlagged > alerts.length ? <Button size="sm" variant="ghost" onClick={onViewAll}>View all {totalFlagged}</Button> : undefined}
+      actions={totalFlagged > alerts.length ? <Button size="sm" variant="ghost" onClick={onViewAll}>View all {totalFlagged.toLocaleString('en-IN')}</Button> : undefined}
       className="flex flex-col"
     >
       {alerts.length === 0 ? (

@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 import { useState } from 'react'
 import GoogleSignIn from '../components/auth/GoogleSignIn'
 import { NMark } from '../components/brand/NMark'
-import { SignalField } from '../features/intro/SignalField'
+import { DataStorm } from '../features/intro/DataStorm'
 import { Button, Input, cn, focusRing } from '../ui'
 
 /* ---------------- AUTHENTICATION ---------------- */
@@ -141,7 +141,7 @@ export function SignIn({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.4 }}
     >
-      <SignalField />
+      <DataStorm mode="ambient" />
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_50%_50%,rgb(7_9_12/0.9),rgb(7_9_12/0.55)_60%,rgb(7_9_12/0.2))]" />
 
       <div className="relative flex min-h-full flex-col items-center justify-center gap-6 px-4 py-10">

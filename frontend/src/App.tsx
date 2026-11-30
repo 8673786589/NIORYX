@@ -10,6 +10,8 @@ import { ActiveDataPanel } from './features/data/ActiveDataPanel'
 import { dataSources, sourceInfo } from './features/data/dataSources'
 import { Intro } from './features/intro/Intro'
 import { useDataSource } from './hooks/useDataSource'
+import { usePaySimSummary } from './features/data/paysimSummary'
+import { PaySimOverview } from './features/dashboard/PaySimOverview'
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts'
 import { useLiveTransactions } from './hooks/useLiveTransactions'
 import { AppShell } from './layout/AppShell'
@@ -73,6 +75,8 @@ export default function App() {
 
   // Which data every module shows: live, or a research dataset.
   const data = useDataSource()
+  // Whole-file PaySim totals (the intro tells its story with them).
+  const paysim = usePaySimSummary()
   const isLive = data.source === 'live'
   const active = isLive
     ? {
@@ -199,7 +203,10 @@ export default function App() {
   }
 
   const page =
-    activePage === 'Overview' ? (
+    activePage === 'Overview' && data.source === 'paysim' ? (
+      // PaySim: totals from ALL 6.36M rows (backend summary), not a sample.
+      <PaySimOverview onSelectTransaction={setSelectedTransaction} onNavigate={navigate} />
+    ) : activePage === 'Overview' ? (
       <OverviewDashboard
         source={data.source}
         transactions={active.transactions}
@@ -282,7 +289,7 @@ export default function App() {
             <Intro
               key="nioryx-intro"
               onEnter={enterDashboard}
-              liveCount={live.updatedAt ? live.total : null}
+              stats={paysim.data}
             />
           ) : signInOpen && !accessToken ? (
             <SignIn

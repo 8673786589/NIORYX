@@ -113,6 +113,13 @@
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: none; }
   }
+
+  /* A soft light sweeping across a primary button (intro CTA). */
+  --animate-sheen: nx-sheen 3.4s var(--ease-out) infinite;
+  @keyframes nx-sheen {
+    0%, 60% { transform: translateX(0) skewX(-20deg); }
+    100% { transform: translateX(520%) skewX(-20deg); }
+  }
 }
 
 /* Respect "reduce motion" in the OS: turn animations and transitions off. */

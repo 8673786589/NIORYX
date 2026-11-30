@@ -8,7 +8,11 @@ export function RecentTransactions({
   now,
   onSelect,
   onViewAll,
+  title = 'Recent transactions',
+  subtitle = 'Select an ID to see why it was scored',
 }: {
+  title?: string
+  subtitle?: string
   transactions: Transaction[]
   now: number
   onSelect: (t: Transaction) => void
@@ -18,8 +22,8 @@ export function RecentTransactions({
 
   return (
     <Card
-      title="Recent transactions"
-      subtitle="Select an ID to see why it was scored"
+      title={title}
+      subtitle={subtitle}
       actions={<Button size="sm" variant="ghost" onClick={onViewAll}>All transactions</Button>}
     >
       <Table caption="Most recent transactions">
