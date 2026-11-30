@@ -10,7 +10,10 @@
  * reset), so the existing pages keep their current look until each one
  * is redesigned.
  */
-@layer theme, base, components, utilities;
+/* Layer order, lowest priority first. "legacy" = the old App.css/index.css
+   (see styles/main.css). Utilities sit above it, so design-system
+   classes win where both apply. */
+@layer theme, base, legacy, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 

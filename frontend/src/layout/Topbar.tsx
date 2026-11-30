@@ -1,34 +1,40 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import {
-  Activity,
-  AlertTriangle,
-  Bell,
-  ChevronDown,
-  Clock3,
-  Menu,
-  Search,
-  ShieldCheck
-} from 'lucide-react'
+import { Activity, AlertTriangle, Bell, Clock3, LogIn, LogOut, Search, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { NMark } from '../components/brand/NMark'
+import { Button, DemoDataBadge, cn, focusRing } from '../ui'
+import { Popover } from './Popover'
 
-/* ---------------- TOP BAR ---------------- */
+export type LiveStatus = {
+  loading: boolean
+  error: boolean
+  count: number
+}
 
-export function Topbar({
-  onMenu,
-  onSearch,
-  onLogout,
-  signedIn,
-  onSignIn,
-}: {
-  onMenu: () => void
-  onSearch: () => void
-  onLogout: () => void
-  signedIn: boolean
-  onSignIn: () => void
-}) {
-  const [time, setTime] = useState(new Date())
-  const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [profileOpen, setProfileOpen] = useState(false)
+/** Small chip that tells the truth about the data connection. */
+function LiveStatusChip({ status }: { status: LiveStatus }) {
+  const { label, dot, text } = status.loading
+    ? { label: 'Syncing', dot: 'bg-risk-medium', text: 'text-risk-medium' }
+    : status.error
+      ? { label: 'Offline', dot: 'bg-danger', text: 'text-danger' }
+      : { label: `Live · ${status.count}`, dot: 'bg-signal shadow-glow-signal', text: 'text-signal' }
+
+  return (
+    <span
+      role="status"
+      className={cn(
+        'hidden items-center gap-2 rounded-sm border border-line px-2.5 py-1 font-mono text-xs tracking-wide uppercase sm:inline-flex',
+        text
+      )}
+    >
+      <span aria-hidden="true" className={cn('size-1.5 rounded-full', dot, status.loading && 'animate-pulse')} />
+      {label}
+      <span className="sr-only">{status.error ? 'Transaction feed unavailable' : 'transaction records loaded'}</span>
+    </span>
+  )
+}
+
+function Clock() {
+  const [time, setTime] = useState(() => new Date())
 
   useEffect(() => {
     const timer = window.setInterval(() => setTime(new Date()), 1000)
@@ -36,134 +42,102 @@ export function Topbar({
   }, [])
 
   return (
-    <header className="topbar">
-      <div className="topbar-left">
-        <button className="icon-button mobile-menu" onClick={onMenu}>
-          <Menu size={19} />
-        </button>
-        <span className="topbar-breadcrumb">NIORYX</span>
-        <span className="breadcrumb-separator">/</span>
-        <span className="topbar-current">INTELLIGENCE WORKSPACE</span>
+    <span className="hidden items-center gap-1.5 font-mono text-xs text-fg-3 tabular-nums xl:inline-flex">
+      <Clock3 size={13} aria-hidden="true" />
+      <time dateTime={time.toISOString()}>{time.toLocaleTimeString('en-GB')}</time>
+    </span>
+  )
+}
+
+const demoNotifications = [
+  { icon: AlertTriangle, title: 'Critical signal detected', body: 'Illustrative transaction alert' },
+  { icon: ShieldCheck, title: 'System integrity', body: 'Local preview environment active' },
+  { icon: Activity, title: 'Intelligence update', body: 'Demonstration data refreshed' },
+]
+
+export function Topbar({
+  page,
+  onSearch,
+  signedIn,
+  onSignIn,
+  onSignOut,
+  liveStatus,
+}: {
+  page: string
+  onSearch: () => void
+  signedIn: boolean
+  onSignIn: () => void
+  onSignOut: () => void
+  liveStatus: LiveStatus
+}) {
+  return (
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-ink/85 px-4 backdrop-blur-md md:px-6">
+      {/* Phones: brand mark (the sidebar is hidden there). */}
+      <div className="flex items-center gap-2 md:hidden">
+        <NMark size={28} />
+        <span className="font-display text-sm font-semibold tracking-[0.2em] text-fg">NIORYX</span>
       </div>
 
-      <div className="topbar-right">
-        <div className="environment-status">
-          <i />
-          <span>DEMO ENVIRONMENT</span>
-        </div>
+      {/* Tablet/desktop: where am I. */}
+      <p className="m-0 hidden min-w-0 items-center gap-2 text-sm md:flex">
+        <span className="font-mono text-xs tracking-widest text-fg-3">NIORYX</span>
+        <span aria-hidden="true" className="text-fg-3">/</span>
+        <span className="truncate font-medium text-fg">{page}</span>
+      </p>
 
-        <div className="topbar-clock">
-          <Clock3 size={14} />
-          <span>{time.toLocaleTimeString('en-GB')}</span>
-        </div>
-
+      <div className="ml-auto flex items-center gap-2">
         <button
-          className="icon-button"
-          aria-label="Search"
+          type="button"
           onClick={onSearch}
+          aria-label="Search (Ctrl+K)"
+          className={cn(
+            'inline-flex h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-line bg-surface-1 px-2 text-fg-3',
+            'transition-colors duration-(--duration-fast) hover:border-line-strong hover:text-fg-2 lg:w-64 lg:justify-start lg:px-3',
+            focusRing
+          )}
         >
-          <Search size={17} />
+          <Search size={16} aria-hidden="true" />
+          <span className="hidden text-sm lg:inline">Search…</span>
+          <kbd className="ml-auto hidden rounded-sm border border-line px-1.5 font-mono text-xs text-fg-3 lg:inline">Ctrl K</kbd>
         </button>
 
-        <div className="topbar-popover-wrap">
-          <button
-            className="icon-button notification-button"
-            aria-label="Notifications"
-            onClick={() => {
-              setNotificationsOpen(!notificationsOpen)
-              setProfileOpen(false)
-            }}
-          >
-            <Bell size={17} />
-            <i />
-          </button>
+        <LiveStatusChip status={liveStatus} />
+        <Clock />
 
-          <AnimatePresence>
-            {notificationsOpen && (
-              <motion.div
-                className="topbar-popover"
-                initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8 }}
-              >
-                <div className="popover-heading">
-                  <strong>Notifications</strong>
-                  <span>03</span>
+        <Popover
+          label="Notifications"
+          trigger={
+            <>
+              <Bell size={17} aria-hidden="true" />
+              <span aria-hidden="true" className="absolute top-2 right-2 size-1.5 rounded-full bg-gold" />
+            </>
+          }
+        >
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="m-0 font-display text-md font-medium">Notifications</p>
+            <DemoDataBadge />
+          </div>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {demoNotifications.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex gap-3 rounded-md p-2">
+                <Icon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-gold" />
+                <div className="min-w-0">
+                  <p className="m-0 text-sm text-fg">{title}</p>
+                  <p className="m-0 text-xs text-fg-3">{body}</p>
                 </div>
+              </li>
+            ))}
+          </ul>
+        </Popover>
 
-                <div className="notification-item">
-                  <AlertTriangle size={16} />
-                  <div>
-                    <strong>Critical signal detected</strong>
-                    <span>Illustrative transaction alert</span>
-                  </div>
-                </div>
-
-                <div className="notification-item">
-                  <ShieldCheck size={16} />
-                  <div>
-                    <strong>System integrity</strong>
-                    <span>Local preview environment active</span>
-                  </div>
-                </div>
-
-                <div className="notification-item">
-                  <Activity size={16} />
-                  <div>
-                    <strong>Intelligence update</strong>
-                    <span>Demonstration data refreshed</span>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {!signedIn ? (
-          <button className="outline-button" onClick={onSignIn}>
-            Sign in
-          </button>
+        {signedIn ? (
+          <Button size="sm" variant="ghost" onClick={onSignOut} icon={<LogOut size={15} aria-hidden="true" />}>
+            <span className="max-sm:sr-only">Sign out</span>
+          </Button>
         ) : (
-          <button className="outline-button" onClick={onLogout}>
-            Sign out
-          </button>
-        )}
-
-        {signedIn && (
-        <div className="topbar-popover-wrap">
-          <button
-            className="profile-button"
-            onClick={() => {
-              setProfileOpen(!profileOpen)
-              setNotificationsOpen(false)
-            }}
-          >
-            VK
-            <ChevronDown size={12} />
-          </button>
-
-          <AnimatePresence>
-            {profileOpen && (
-              <motion.div
-                className="topbar-popover profile-popover"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 8 }}
-              >
-                <strong>Authenticated workspace</strong>
-                <span>NIORYX secure session</span>
-                <button
-                  onClick={() => {
-                    setProfileOpen(false)
-                    onLogout()
-                  }}
-                >
-                  Sign out
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+          <Button size="sm" variant="primary" onClick={onSignIn} icon={<LogIn size={15} aria-hidden="true" />}>
+            <span className="max-sm:sr-only">Sign in</span>
+          </Button>
         )}
       </div>
     </header>

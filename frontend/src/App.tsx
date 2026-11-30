@@ -1,22 +1,19 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import {
-  AlertTriangle
-} from 'lucide-react'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
+import { AlertTriangle } from 'lucide-react'
 import { useState } from 'react'
-import './App.css'
 import { SearchOverlay } from './components/SearchOverlay'
 import { TransactionDrawer } from './components/TransactionDrawer'
 import { GoldenCursor } from './components/brand/GoldenCursor'
 import { Intro } from './features/intro/Intro'
-import { Sidebar } from './layout/Sidebar'
-import { Topbar } from './layout/Topbar'
+import { useGlobalShortcuts } from './hooks/useGlobalShortcuts'
+import { useLiveTransactions } from './hooks/useLiveTransactions'
+import { AppShell } from './layout/AppShell'
+import { pageTransition } from './lib/motion'
 import DatasetIntelligence from './pages/DatasetIntelligence'
 import { IntelligenceWorkspace } from './pages/IntelligenceWorkspace'
 import { OverviewDashboard } from './pages/OverviewDashboard'
 import { SignIn } from './pages/SignInPage'
 import { TransactionsPage } from './pages/TransactionsPage'
-import { useGlobalShortcuts } from './hooks/useGlobalShortcuts'
-import { useLiveTransactions } from './hooks/useLiveTransactions'
 import type { FraudScreenResult, Transaction } from './types/domain'
 
 export default function App() {
@@ -27,7 +24,6 @@ export default function App() {
     sessionStorage.getItem('nioryx_access_token')
   )
   const [activePage, setActivePage] = useState('Overview')
-  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [selectedTransaction, setSelectedTransaction] =
     useState<Transaction | null>(null)
@@ -68,144 +64,148 @@ export default function App() {
 
   const navigate = (page: string) => {
     setActivePage(page)
-    setSidebarOpen(false)
   }
 
   useGlobalShortcuts({
     onToggleSearch: () => setSearchOpen(value => !value),
     onEscape: () => {
       setSearchOpen(false)
-      setSidebarOpen(false)
       setSelectedTransaction(null)
     },
   })
 
+  // Menu counts come from the live feed only (no hard-coded numbers).
+  const feedReady = !transactionLoading && !transactionError
+  const counts = feedReady
+    ? {
+        transactions: liveTransactions.length,
+        alerts: liveTransactions.filter(
+          t => t.risk === 'High' || t.risk === 'Critical'
+        ).length,
+      }
+    : {}
+
+  const page =
+    activePage === 'Overview' ? (
+      <OverviewDashboard
+        onSelectTransaction={setSelectedTransaction}
+        onNavigate={navigate}
+        onRefresh={refreshTransactions}
+        refreshing={transactionLoading}
+        transactions={liveTransactions}
+      />
+    ) : activePage === 'Transactions' ? (
+      <TransactionsPage
+        onSelectTransaction={setSelectedTransaction}
+        transactions={liveTransactions}
+      />
+    ) : activePage === 'Dataset Intelligence' ? (
+      <DatasetIntelligence />
+    ) : (
+      <IntelligenceWorkspace page={activePage} />
+    )
+
   return (
-    <div className="nioryx-app">
-      <GoldenCursor />
+    // reducedMotion="user": every framer-motion animation follows the
+    // OS "reduce motion" setting.
+    <MotionConfig reducedMotion="user">
+      <div className="nioryx-app">
+        <GoldenCursor />
 
-      <AnimatePresence mode="wait">
-        {showIntro ? (
-          <Intro
-            key="nioryx-intro"
-            onEnter={enterDashboard}
-          />
-        ) : signInOpen && !accessToken ? (
-          <SignIn
-            key="nioryx-sign-in"
-            onLogin={(token) => {
-              sessionStorage.setItem('nioryx_access_token', token)
-              setAccessToken(token)
-              clearTransactionError()
-              setSignInOpen(false)
-            }}
-            onClose={() => setSignInOpen(false)}
-          />
-        ) : (
-          <motion.div
-            key="nioryx-dashboard"
-            className="app-shell"
-            initial={{ opacity: 0, filter: 'blur(8px)' }}
-            animate={{ opacity: 1, filter: 'blur(0px)' }}
-            transition={{ duration: 0.7 }}
-          >
-            <div className="ambient-background">
-              <i />
-              <i />
-              <i />
-            </div>
-
-            <Sidebar
-              active={activePage}
-              onNavigate={navigate}
-              open={sidebarOpen}
-              onClose={() => setSidebarOpen(false)}
+        <AnimatePresence mode="wait">
+          {showIntro ? (
+            <Intro
+              key="nioryx-intro"
+              onEnter={enterDashboard}
             />
-
-            <main className="main-content">
-              <Topbar
-                onMenu={() => setSidebarOpen(true)}
-                onSearch={() => setSearchOpen(true)}
-                onLogout={handleLogout}
+          ) : signInOpen && !accessToken ? (
+            <SignIn
+              key="nioryx-sign-in"
+              onLogin={(token) => {
+                sessionStorage.setItem('nioryx_access_token', token)
+                setAccessToken(token)
+                clearTransactionError()
+                setSignInOpen(false)
+              }}
+              onClose={() => setSignInOpen(false)}
+            />
+          ) : (
+            <motion.div
+              key="nioryx-dashboard"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: 0.4 } }}
+            >
+              <AppShell
+                activePage={activePage}
+                onNavigate={navigate}
+                counts={counts}
                 signedIn={Boolean(accessToken)}
                 onSignIn={() => setSignInOpen(true)}
-              />
+                onSignOut={handleLogout}
+                onSearch={() => setSearchOpen(true)}
+                liveStatus={{
+                  loading: transactionLoading,
+                  error: Boolean(transactionError),
+                  count: liveTransactions.length,
+                }}
+              >
+                <div className="page-content">
+                  {/* One calm transition per page change. */}
+                  <AnimatePresence mode="wait">
+                    <motion.div key={activePage} {...pageTransition}>
+                      {page}
+                    </motion.div>
+                  </AnimatePresence>
 
-              <div className="page-content">
-                <AnimatePresence mode="wait">
-                  {activePage === 'Overview' ? (
-                    <OverviewDashboard
-                      key="overview"
-                      onSelectTransaction={setSelectedTransaction}
-                      onNavigate={navigate}
-                      onRefresh={refreshTransactions}
-                      refreshing={transactionLoading}
-                      transactions={liveTransactions}
-                    />
-                  ) : activePage === 'Transactions' ? (
-                    <TransactionsPage
-                      key="transactions"
-                      onSelectTransaction={setSelectedTransaction}
-                      transactions={liveTransactions}
-                    />
-                  ) : activePage === 'Dataset Intelligence' ? (
-                    <DatasetIntelligence key="dataset-intelligence" />
-                  ) : (
-                    <IntelligenceWorkspace
-                      key={activePage}
-                      page={activePage}
-                    />
-                  )}
-                </AnimatePresence>
-
-                {transactionLoading && (
-                  <div role="status" className="workspace-disclaimer">
-                    Loading live transaction records...
-                  </div>
-                )}
-
-                {transactionError && (
-                  <div role="alert" className="workspace-disclaimer">
-                    <AlertTriangle size={14} />
-                    {transactionError}
-                    <button
-                      className="outline-button"
-                      onClick={refreshTransactions}
-                      disabled={transactionLoading}
-                    >
-                      Retry
-                    </button>
-                  </div>
-                )}
-
-                {!transactionLoading &&
-                  !transactionError &&
-                  liveTransactions.length === 0 && (
-                    <div className="workspace-disclaimer">
-                      No transaction records have been returned by the API.
+                  {transactionLoading && (
+                    <div role="status" className="workspace-disclaimer">
+                      Loading live transaction records...
                     </div>
                   )}
-              </div>
-            </main>
 
-            <TransactionDrawer
-              transaction={selectedTransaction}
-              onClose={() => setSelectedTransaction(null)}
-              accessToken={accessToken}
-              onScreenComplete={(result) => {
-                setLastFraudScreenResult(result)
-                reloadTransactions()
-              }}
-            />
+                  {transactionError && (
+                    <div role="alert" className="workspace-disclaimer">
+                      <AlertTriangle size={14} />
+                      {transactionError}
+                      <button
+                        className="outline-button"
+                        onClick={refreshTransactions}
+                        disabled={transactionLoading}
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
 
-            <SearchOverlay
-              open={searchOpen}
-              onClose={() => setSearchOpen(false)}
-              onNavigate={navigate}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+                  {!transactionLoading &&
+                    !transactionError &&
+                    liveTransactions.length === 0 && (
+                      <div className="workspace-disclaimer">
+                        No transaction records have been returned by the API.
+                      </div>
+                    )}
+                </div>
+              </AppShell>
+
+              <TransactionDrawer
+                transaction={selectedTransaction}
+                onClose={() => setSelectedTransaction(null)}
+                accessToken={accessToken}
+                onScreenComplete={(result) => {
+                  setLastFraudScreenResult(result)
+                  reloadTransactions()
+                }}
+              />
+
+              <SearchOverlay
+                open={searchOpen}
+                onClose={() => setSearchOpen(false)}
+                onNavigate={navigate}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   )
 }

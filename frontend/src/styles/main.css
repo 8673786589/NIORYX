@@ -1,0 +1,14 @@
+/*
+ * The ONE stylesheet entry point (imported by main.tsx).
+ *
+ * 1. tokens.css: design tokens + Tailwind theme/utilities.
+ * 2. The old stylesheets, placed in a "legacy" cascade layer. Inside the
+ *    layer they keep their exact order and priority, so pages that still
+ *    use them look the same. Because "legacy" ranks below "utilities",
+ *    new design-system components are no longer overridden by old global
+ *    rules (e.g. the old lime focus outline on every button).
+ *    Order matches the previous load order: App.css, then index.css.
+ */
+@import "./tokens.css";
+@import "../App.css" layer(legacy);
+@import "../index.css" layer(legacy);
