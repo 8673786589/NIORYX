@@ -15,6 +15,8 @@ export type Transaction = {
   /** Why the risk engine scored it this way. */
   reasons?: string[]
   currency?: string
+  /** Account that made the payment (API user_id). */
+  account?: string
 }
 
 /* ---------------- TRANSACTION DETAIL DRAWER ---------------- */

@@ -3,6 +3,7 @@ import type { Risk, Transaction } from '../types/domain'
 
 type ApiTransaction = {
   transaction_id: string
+  user_id?: string
   merchant: string
   amount: number
   currency?: string
@@ -49,6 +50,7 @@ function toTransaction(item: ApiTransaction): Transaction {
     timestamp: item.timestamp,
     reasons: Array.isArray(item.risk_reasons) ? item.risk_reasons : [],
     currency: item.currency ?? 'INR',
+    account: item.user_id ? String(item.user_id) : undefined,
   }
 }
 

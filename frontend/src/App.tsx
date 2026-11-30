@@ -1,6 +1,6 @@
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { AlertTriangle } from 'lucide-react'
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { SearchOverlay } from './components/SearchOverlay'
 import { TransactionDrawer } from './components/TransactionDrawer'
 import { GoldenCursor } from './components/brand/GoldenCursor'
@@ -15,6 +15,10 @@ import { OverviewDashboard } from './pages/OverviewDashboard'
 import { SignIn } from './pages/SignInPage'
 import { TransactionsPage } from './pages/TransactionsPage'
 import type { FraudScreenResult, Transaction } from './types/domain'
+import { Skeleton } from './ui'
+
+// Heavy page (graph library): downloaded only when it is opened.
+const NetworkPage = lazy(() => import('./pages/NetworkPage'))
 
 export default function App() {
   const [, setLastFraudScreenResult] =
@@ -112,6 +116,20 @@ export default function App() {
       />
     ) : activePage === 'Dataset Intelligence' ? (
       <DatasetIntelligence />
+    ) : activePage === 'Entity network' ? (
+      <Suspense
+        fallback={
+          <div role="status">
+            <span className="sr-only">Loading network page</span>
+            <Skeleton height={560} />
+          </div>
+        }
+      >
+        <NetworkPage
+          transactions={liveTransactions}
+          onSelectTransaction={setSelectedTransaction}
+        />
+      </Suspense>
     ) : (
       <IntelligenceWorkspace page={activePage} />
     )
