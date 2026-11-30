@@ -225,7 +225,7 @@ export function SignIn({
         </motion.section>
 
         {onClose && (
-          <button type="button" onClick={onClose} className={link}>← Back to the live dashboard</button>
+          <button type="button" onClick={onClose} className={link}>← Back to the dashboard</button>
         )}
       </div>
     </motion.main>
