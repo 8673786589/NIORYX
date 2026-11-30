@@ -25,15 +25,26 @@ export interface DatasetTransactionsResponse {
 
 const BASE = "/api/v1/datasets"
 
-function token(): string {
-  const value = sessionStorage.getItem("nioryx_access_token")
-  if (!value) throw new Error("Your session has expired. Please sign in again.")
-  return value
+function token(): string | null {
+  return sessionStorage.getItem("nioryx_access_token")
 }
 
-async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+// Reading built-in datasets is public; a token is sent only when signed in
+// (so your own uploaded datasets are included). Set requireAuth for actions
+// that need an account, such as uploading.
+async function request<T>(
+  url: string,
+  options: RequestInit = {},
+  requireAuth = false
+): Promise<T> {
   const headers = new Headers(options.headers)
-  headers.set("Authorization", `Bearer ${token()}`)
+  const accessToken = token()
+
+  if (requireAuth && !accessToken) {
+    throw new Error("Sign in to upload your own datasets.")
+  }
+
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`)
   headers.set("Accept", "application/json")
 
   const response = await fetch(url, { ...options, headers })
@@ -65,7 +76,8 @@ export const datasetService = {
 
     const result = await request<{ success: boolean; dataset: DatasetRecord }>(
       `${BASE}/upload`,
-      { method: "POST", body: form }
+      { method: "POST", body: form },
+      true
     )
     return result.dataset
   },

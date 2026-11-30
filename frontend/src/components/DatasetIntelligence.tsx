@@ -12,8 +12,56 @@ import {
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls } from "@react-three/drei"
 import datasetService from "../services/datasetService"
+import type {
+  DatasetRecord,
+  DatasetTransactionsResponse,
+} from "../services/datasetService"
 
-type Row = Record<string, any>
+type Row = Record<string, unknown>
+
+// The backend may send a few alternative field names, so allow them here.
+type Dataset = DatasetRecord & {
+  filename?: string
+  original_filename?: string
+  rows?: number
+  record_count?: number
+}
+
+type RecordsResponse = Partial<
+  Omit<DatasetTransactionsResponse, "transactions">
+> & {
+  transactions?: Row[]
+  pages?: number
+  total_records?: number
+}
+
+function errorMessage(e: unknown, fallback: string) {
+  return (e instanceof Error && e.message) || fallback
+}
+
+function normalizeDatasetList(response: unknown): Dataset[] {
+  const source = response as
+    | Dataset[]
+    | { datasets?: Dataset[]; items?: Dataset[] }
+    | null
+    | undefined
+
+  const list: Dataset[] = Array.isArray(source)
+    ? source
+    : source?.datasets ?? source?.items ?? []
+
+  // Remove duplicate entries with the same dataset identifier.
+  const seen = new Set<string>()
+
+  return list.filter((dataset) => {
+    const id = String(dataset?.dataset_id ?? "")
+
+    if (!id || seen.has(id)) return false
+
+    seen.add(id)
+    return true
+  })
+}
 
 function DataCloud({
   rows,
@@ -84,9 +132,9 @@ function DataCloud({
 }
 
 export default function DatasetIntelligence() {
-  const [datasets, setDatasets] = useState<any[]>([])
+  const [datasets, setDatasets] = useState<Dataset[]>([])
   const [selected, setSelected] = useState<string>("")
-  const [records, setRecords] = useState<any>(null)
+  const [records, setRecords] = useState<RecordsResponse | null>(null)
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState("")
   const [search, setSearch] = useState("")
@@ -95,62 +143,51 @@ export default function DatasetIntelligence() {
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [refreshKey, setRefreshKey] = useState(0)
-  const [xKey, setXKey] = useState("")
-  const [yKey, setYKey] = useState("")
-  const [zKey, setZKey] = useState("")
+  // The axis the user picked. The axis actually shown is worked out below,
+  // so it always matches the numeric columns that are currently loaded.
+  const [xChoice, setXKey] = useState("")
+  const [yChoice, setYKey] = useState("")
+  const [zChoice, setZKey] = useState("")
 
   const activeDataset = useMemo(
     () => datasets.find((d) => String(d.dataset_id) === selected),
     [datasets, selected]
   )
 
-  function normalizeDatasetList(response: any) {
-    const list = Array.isArray(response)
-      ? response
-      : response?.datasets ?? response?.items ?? []
-
-    // Remove duplicate entries with the same dataset identifier.
-    const seen = new Set<string>()
-
-    return list.filter((dataset: any) => {
-      const id = String(dataset?.dataset_id ?? "")
-
-      if (!id || seen.has(id)) return false
-
-      seen.add(id)
-      return true
-    })
-  }
-
-  async function loadDatasets() {
-    try {
-      const response: any = await datasetService.list()
-      const list = normalizeDatasetList(response)
-
-      setDatasets(list)
-
-      if (!selected && list.length) {
-        setSelected(String(list[0].dataset_id))
-      } else if (
-        selected &&
-        !list.some((d: any) => String(d.dataset_id) === selected)
-      ) {
-        setSelected(list.length ? String(list[0].dataset_id) : "")
-      }
-    } catch (e: any) {
-      setError(e?.message || "Failed to load datasets")
-    }
-  }
-
   useEffect(() => {
-    loadDatasets()
+    let cancelled = false
+
+    datasetService
+      .list()
+      .then((response) => {
+        if (cancelled) return
+
+        const list = normalizeDatasetList(response)
+        setDatasets(list)
+
+        // Keep the current selection if it still exists, else pick the first.
+        setSelected((current) =>
+          current && list.some((d) => String(d.dataset_id) === current)
+            ? current
+            : list.length
+              ? String(list[0].dataset_id)
+              : ""
+        )
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError(errorMessage(e, "Failed to load datasets"))
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [refreshKey])
 
+  // With no dataset selected there are no records to show.
+  const activeRecords = selected ? records : null
+
   useEffect(() => {
-    if (!selected) {
-      setRecords(null)
-      return
-    }
+    if (!selected) return
 
     let cancelled = false
 
@@ -159,7 +196,7 @@ export default function DatasetIntelligence() {
       setError("")
 
       try {
-        const response: any = await datasetService.transactions(
+        const response = await datasetService.transactions(
           selected,
           page,
           50,
@@ -169,10 +206,10 @@ export default function DatasetIntelligence() {
         if (!cancelled) {
           setRecords(response)
         }
-      } catch (e: any) {
+      } catch (e: unknown) {
         if (!cancelled) {
           setRecords(null)
-          setError(e?.message || "Failed to load dataset records")
+          setError(errorMessage(e, "Failed to load dataset records"))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -186,9 +223,14 @@ export default function DatasetIntelligence() {
     }
   }, [selected, page, search])
 
-  const rows: Row[] = records?.transactions ?? []
+  // useMemo keeps the same array between renders, so the memos below
+  // only recalculate when the records actually change.
+  const rows = useMemo<Row[]>(
+    () => activeRecords?.transactions ?? [],
+    [activeRecords]
+  )
 
-  const columns = useMemo(() => {
+  const columns = useMemo<string[]>(() => {
     if (rows.length) return Object.keys(rows[0])
     return activeDataset?.columns ?? []
   }, [rows, activeDataset])
@@ -203,31 +245,16 @@ export default function DatasetIntelligence() {
     })
   }, [columns, rows])
 
-  // Automatically choose different features for the 3D axes.
-  useEffect(() => {
-    if (!numericColumns.length) {
-      setXKey("")
-      setYKey("")
-      setZKey("")
-      return
-    }
+  // Automatically choose different features for the 3D axes:
+  // use the user's choice if it is still valid, otherwise a default.
+  const pickAxis = (choice: string, index: number) =>
+    numericColumns.includes(choice)
+      ? choice
+      : numericColumns[Math.min(index, numericColumns.length - 1)] ?? ""
 
-    setXKey((current) =>
-      numericColumns.includes(current) ? current : numericColumns[0]
-    )
-
-    setYKey((current) =>
-      numericColumns.includes(current)
-        ? current
-        : numericColumns[Math.min(1, numericColumns.length - 1)]
-    )
-
-    setZKey((current) =>
-      numericColumns.includes(current)
-        ? current
-        : numericColumns[Math.min(2, numericColumns.length - 1)]
-    )
-  }, [numericColumns])
+  const xKey = pickAxis(xChoice, 0)
+  const yKey = pickAxis(yChoice, 1)
+  const zKey = pickAxis(zChoice, 2)
 
   const stats = useMemo(() => {
     const count = rows.length
@@ -268,13 +295,13 @@ export default function DatasetIntelligence() {
     try {
       await datasetService.upload(file)
 
-      const response: any = await datasetService.list()
+      const response = await datasetService.list()
       const list = normalizeDatasetList(response)
 
       setDatasets(list)
 
       const uploaded = list.find(
-        (d: any) =>
+        (d) =>
           d.filename === file.name ||
           d.name === file.name ||
           d.original_filename === file.name
@@ -291,8 +318,8 @@ export default function DatasetIntelligence() {
       setSearchInput("")
       setRecords(null)
       setNotice("Dataset uploaded successfully.")
-    } catch (e: any) {
-      setError(e?.message || "Dataset upload failed")
+    } catch (e: unknown) {
+      setError(errorMessage(e, "Dataset upload failed"))
     } finally {
       setUploading(false)
     }
@@ -305,15 +332,15 @@ export default function DatasetIntelligence() {
 
   const totalPages = Math.max(
     1,
-    Number(records?.total_pages ?? records?.pages ?? 1)
+    Number(activeRecords?.total_pages ?? activeRecords?.pages ?? 1)
   )
 
   const totalRecords =
     activeDataset?.row_count ??
     activeDataset?.rows ??
     activeDataset?.record_count ??
-    records?.total ??
-    records?.total_records ??
+    activeRecords?.total ??
+    activeRecords?.total_records ??
     rows.length
 
   return (
@@ -389,7 +416,7 @@ export default function DatasetIntelligence() {
         <h3>Available Datasets</h3>
 
         <div className="dataset-list">
-          {datasets.map((d: any) => (
+          {datasets.map((d) => (
             <button
               type="button"
               key={d.dataset_id}

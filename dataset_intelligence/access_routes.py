@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import csv
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from auth.dependencies import get_current_user
+from auth.dependencies import get_optional_user
 from dataset_intelligence.storage import (
     get_dataset_file,
     load_metadata,
@@ -16,10 +18,34 @@ from dataset_intelligence.builtin_datasets import (
     get_builtin_file,
 )
 
+# Built-in datasets are public (read-only). Uploaded datasets are
+# private: only their owner can read them (see get_owned_dataset).
 router = APIRouter(
     tags=["Dataset Intelligence"],
-    dependencies=[Depends(get_current_user)],
 )
+
+
+@lru_cache(maxsize=16)
+def _count_rows_cached(path: str, mtime_ns: int, size: int) -> int:
+    """Count data rows (lines minus header). Cached per file version."""
+
+    lines = 0
+    last = b"\n"
+
+    with open(path, "rb") as file:
+        while chunk := file.read(8 * 1024 * 1024):
+            lines += chunk.count(b"\n")
+            last = chunk[-1:]
+
+    if last != b"\n":
+        lines += 1  # final line has no trailing newline
+
+    return max(lines - 1, 0)
+
+
+def count_csv_rows(path: Path) -> int:
+    stat = path.stat()
+    return _count_rows_cached(str(path), stat.st_mtime_ns, stat.st_size)
 
 
 def get_user_identifier(user: Any) -> str:
@@ -50,6 +76,13 @@ def get_user_identifier(user: Any) -> str:
 def get_owned_dataset(dataset_id: str, user: Any) -> dict:
     """Retrieve uploaded dataset metadata after ownership validation."""
 
+    # Anonymous visitors can never read uploaded (private) datasets.
+    if user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset not found.",
+        )
+
     try:
         metadata = load_metadata(dataset_id)
     except (ValueError, OSError):
@@ -73,7 +106,7 @@ def get_owned_dataset(dataset_id: str, user: Any) -> dict:
 @router.get("/{dataset_id}/details")
 def dataset_details(
     dataset_id: str,
-    user=Depends(get_current_user),
+    user=Depends(get_optional_user),
 ):
     # Built-in datasets
     builtin = get_builtin_details(dataset_id)
@@ -99,7 +132,7 @@ def dataset_transactions(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     search: str | None = Query(None, max_length=200),
-    user=Depends(get_current_user),
+    user=Depends(get_optional_user),
 ):
     # Built-in dataset path
     builtin_file = get_builtin_file(dataset_id)
@@ -151,6 +184,14 @@ def dataset_transactions(
                         matching_rows.append(transaction)
 
                     total_matches += 1
+
+                    # Without a search, stop once the page is filled;
+                    # the total comes from the cached row count below.
+                    if not search_lower and total_matches >= end:
+                        break
+
+            if not search_lower:
+                total_matches = count_csv_rows(builtin_file)
 
         except HTTPException:
             raise

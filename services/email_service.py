@@ -1,6 +1,7 @@
 
 import logging
 import os
+import re
 from typing import Any
 
 import resend
@@ -169,6 +170,21 @@ def send_email(
             type(exc).__name__,
             details,
         )
+
+        # LOCAL DEVELOPMENT ONLY: Resend's test mode only delivers to the
+        # account owner. Instead of failing sign-up, print the email's links
+        # to the backend terminal so the account can still be verified.
+        # Never active when ENVIRONMENT is anything other than "development".
+        if os.getenv("ENVIRONMENT", "").strip().lower() == "development":
+            links = re.findall(r'href="([^"]+)"', html)
+
+            logger.warning(
+                "DEV EMAIL FALLBACK | subject=%s | open this link to continue: %s",
+                email_subject,
+                " ".join(dict.fromkeys(links)) or "(no link in email)",
+            )
+
+            return "dev-console-fallback"
 
         raise EmailServiceError(
             "Unable to send email through Resend."

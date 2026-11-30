@@ -1,9 +1,20 @@
 
 import { useEffect, useRef, useState } from 'react'
 
+// Minimal types for the parts of Google Identity Services used here.
+type GoogleCredentialResponse = { credential: string }
+
+type GoogleAccountsId = {
+  initialize: (options: {
+    client_id: string
+    callback: (response: GoogleCredentialResponse) => void
+  }) => void
+  renderButton: (element: HTMLElement, options: Record<string, unknown>) => void
+}
+
 declare global {
   interface Window {
-    google?: any
+    google?: { accounts?: { id?: GoogleAccountsId } }
   }
 }
 
@@ -18,14 +29,16 @@ export default function GoogleSignIn({ onLogin }: { onLogin: (token: string) => 
     const initialize = () => {
       const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
-      if (!clientId || !window.google?.accounts?.id || !buttonRef.current) {
+      const googleId = window.google?.accounts?.id
+
+      if (!clientId || !googleId || !buttonRef.current) {
         if (!cancelled) setError('Google sign-in is unavailable.')
         return
       }
 
-      window.google.accounts.id.initialize({
+      googleId.initialize({
         client_id: clientId,
-        callback: async (response: any) => {
+        callback: async (response: GoogleCredentialResponse) => {
           if (cancelled) return
           setError('')
           setLoading(true)
@@ -58,7 +71,7 @@ export default function GoogleSignIn({ onLogin }: { onLogin: (token: string) => 
         },
       })
 
-      window.google.accounts.id.renderButton(buttonRef.current, {
+      googleId.renderButton(buttonRef.current, {
         theme: 'outline',
         size: 'large',
         shape: 'rectangular',

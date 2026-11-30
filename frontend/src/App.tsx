@@ -462,7 +462,7 @@ function ObserverFigure() {
         intensity={2.2}
       />
 
-      {/* THE 3D N EMBLEM Ã¢â‚¬â€ ABOVE THE ENTIRE SYSTEM */}
+      {/* THE 3D N EMBLEM — ABOVE THE ENTIRE SYSTEM */}
       <group position={[0, 1.48, 0.1]} scale={0.42}>
         <mesh geometry={scene.nGeometry}>
           <meshPhysicalMaterial
@@ -648,7 +648,7 @@ function ObserverFigure() {
 }
 
 
-/* ---------------- CINEMATIC INTRO Ã¢â‚¬â€ NIORYX SYSTEM AWAKENING ---------------- */
+/* ---------------- CINEMATIC INTRO — NIORYX SYSTEM AWAKENING ---------------- */
 function Intro({ onEnter }: { onEnter: () => void }) {
   const reducedMotion = useReducedMotion()
   const [phase, setPhase] = useState(() => (reducedMotion ? 5 : 0))
@@ -744,10 +744,10 @@ function Intro({ onEnter }: { onEnter: () => void }) {
       <header className="nx-awakening-header">
         <div className="nx-header-brand">
           <NMark size={42} animated />
-          <span>AVYRNEX LABS <b>IÂ </b> PROJECT 001</span>
+          <span>AVYRNEX LABS <b>Ⅰ</b> PROJECT 001</span>
         </div>
         <div className="nx-header-state">
-          <i /> SYSTEM ONLINE <span>Ã‚Â·</span> EXPLAINABLE FRAUD INTELLIGENCE
+          <i /> SYSTEM ONLINE <span>·</span> EXPLAINABLE FRAUD INTELLIGENCE
         </div>
       </header>
 
@@ -777,7 +777,7 @@ function Intro({ onEnter }: { onEnter: () => void }) {
             transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
           >
             <div className="nx-title-overline">
-              AUTONOMOUS SIGNAL ANALYSIS <span>IÂ  NX-001</span>
+              AUTONOMOUS SIGNAL ANALYSIS <span>Ⅰ NX-001</span>
             </div>
             <h1>
               NIORYX<span className="nx-title-period">.</span>
@@ -832,14 +832,14 @@ function Intro({ onEnter }: { onEnter: () => void }) {
                   }}
                 >
                   <span>INITIALIZE WORKSPACE</span>
-                  <b>â†â€”</b>
+                  <b>↗</b>
                 </motion.button>
 
                 <button
                   className="nx-vision-button"
                   onClick={() => setAbout(true)}
                 >
-                  EXPLORE THE VISION <span>Ã¯Â¼â€¹</span>
+                  EXPLORE THE VISION <span>＋</span>
                 </button>
               </motion.div>
             )}
@@ -880,20 +880,20 @@ function Intro({ onEnter }: { onEnter: () => void }) {
           </div>
 
           <div className="nx-chamber-coordinates">
-            X 00.721 <span>IÂ </span> Y 04.118 <span>IÂ </span> Z 01.001
+            X 00.721 <span>Ⅰ</span> Y 04.118 <span>Ⅰ</span> Z 01.001
           </div>
         </motion.div>
       </section>
 
       <footer className="nx-awakening-footer">
-        <span>NIORYX <b>IÂ </b> 001 <b>IÂ </b> SYSTEM AWAKENING</span>
+        <span>NIORYX <b>Ⅰ</b> 001 <b>Ⅰ</b> SYSTEM AWAKENING</span>
         <span>CREATED BY VINAY KONDA REDDY GOLUGURI</span>
         <button
           className={`nx-audio-control ${soundOn ? 'is-playing' : ''}`}
           onClick={() => void startAmbient()}
           aria-pressed={soundOn}
         >
-          <i>{soundOn ? 'IÂ¡' : 'Ã¢â€“Â¶'}</i>
+          <i>{soundOn ? 'Ⅱ' : '▶'}</i>
           {soundOn ? 'AUDIO TRANSMITTING' : 'ACTIVATE AUDIO'}
         </button>
       </footer>
@@ -1426,19 +1426,19 @@ function RiskRing({ transactions }: { transactions: Transaction[] }) {
 const signals = [
   {
     title: 'Velocity spike detected',
-    description: 'Singapore Ã‚Â· 4 min ago',
+    description: 'Singapore · 4 min ago',
     risk: 'critical',
     icon: AlertTriangle,
   },
   {
     title: 'Identity pattern mismatch',
-    description: 'Frankfurt Ã‚Â· 12 min ago',
+    description: 'Frankfurt · 12 min ago',
     risk: 'high',
     icon: Fingerprint,
   },
   {
     title: 'Unusual geographic movement',
-    description: 'Dubai Ã‚Â· 21 min ago',
+    description: 'Dubai · 21 min ago',
     risk: 'medium',
     icon: MapPin,
   },
@@ -1737,7 +1737,7 @@ function TransactionTable({
       </div>
 
       <div className="table-footer">
-        <span>DEMONSTRATION DATA Ã‚Â· NOT CONNECTED TO LIVE FINANCIAL SYSTEMS</span>
+        <span>DEMONSTRATION DATA · NOT CONNECTED TO LIVE FINANCIAL SYSTEMS</span>
         <span>Showing {filtered.length} of {transactions.length}</span>
       </div>
     </motion.section>
@@ -1785,7 +1785,7 @@ function TransactionDrawer({
 }: {
   transaction: Transaction | null
   onClose: () => void
-  accessToken: string
+  accessToken: string | null
   onScreenComplete: (result: FraudScreenResult) => void
 }) {
   const [screening, setScreening] = useState(false)
@@ -1802,16 +1802,22 @@ function TransactionDrawer({
   const [auditDetailLoading, setAuditDetailLoading] =
     useState(false)
 
-  useEffect(() => {
+  const transactionId = transaction?.id
+
+  // Reset the drawer when a different transaction is opened.
+  // Done during render (not in an effect) to avoid an extra render pass.
+  const [shownTransactionId, setShownTransactionId] = useState(transactionId)
+  if (shownTransactionId !== transactionId) {
+    setShownTransactionId(transactionId)
     setScreenError('')
     setScreenResult(null)
     setSelectedAudit(null)
     setAuditError('')
     setAuditHistory([])
-  }, [transaction?.id])
+  }
 
   useEffect(() => {
-    if (!transaction || !accessToken) return
+    if (!transactionId || !accessToken) return
 
     const controller = new AbortController()
 
@@ -1821,7 +1827,7 @@ function TransactionDrawer({
 
       try {
         const response = await fetch(
-          `/api/v1/fraud-detection/audits?transaction_id=${encodeURIComponent(transaction.id)}&limit=50`,
+          `/api/v1/fraud-detection/audits?transaction_id=${encodeURIComponent(transactionId)}&limit=50`,
           {
             method: 'GET',
             headers: {
@@ -1864,10 +1870,16 @@ function TransactionDrawer({
     void loadAuditHistory()
 
     return () => controller.abort()
-  }, [transaction?.id, accessToken])
+  }, [transactionId, accessToken])
 
   const screenTransaction = async () => {
     if (!transaction || screening) return
+
+    // Viewing is public; running a screening is an account action.
+    if (!accessToken) {
+      setScreenError('Sign in to run fraud screening on this transaction.')
+      return
+    }
 
     setScreening(true)
     setScreenError('')
@@ -1936,7 +1948,7 @@ function TransactionDrawer({
   }
 
   const loadAuditDetail = async (auditId: string) => {
-    if (auditDetailLoading) return
+    if (auditDetailLoading || !accessToken) return
 
     setAuditDetailLoading(true)
     setAuditError('')
@@ -2361,9 +2373,9 @@ const workspaceDetails: Record<string, {
       { label: 'Network nodes', value: '8,492' },
     ],
     insights: [
-      { title: 'Transaction velocity anomaly', description: 'Illustrative signal Ã‚Â· Singapore', severity: 'critical' },
-      { title: 'Cross-border movement', description: 'Illustrative signal Ã‚Â· Frankfurt', severity: 'high' },
-      { title: 'Unusual payment sequence', description: 'Illustrative signal Ã‚Â· Dubai', severity: 'medium' },
+      { title: 'Transaction velocity anomaly', description: 'Illustrative signal · Singapore', severity: 'critical' },
+      { title: 'Cross-border movement', description: 'Illustrative signal · Frankfurt', severity: 'high' },
+      { title: 'Unusual payment sequence', description: 'Illustrative signal · Dubai', severity: 'medium' },
     ],
     component: WorkspaceVisualMarker,
   },
@@ -2574,7 +2586,7 @@ function IntelligenceWorkspace({
             <div>
               <span className="panel-eyebrow">INTERACTIVE 3D ENVIRONMENT</span>
               <h3>{page} visualisation</h3>
-              <p>Conceptual visual model Ã‚Â· Demonstration only</p>
+              <p>Conceptual visual model · Demonstration only</p>
             </div>
 
             <button
@@ -2589,7 +2601,7 @@ function IntelligenceWorkspace({
           <div className={`intelligence-canvas intelligence-visual intelligence-visual-${page.toLowerCase().replaceAll(' ', '-')}`}>
             <div className="visual-hud-top">
               <span><i /> CONCEPTUAL SIGNAL MAP</span>
-              <span>DEMONSTRATION DATA Ã‚Â· NOT LIVE</span>
+              <span>DEMONSTRATION DATA · NOT LIVE</span>
             </div>
             <div className="signal-orbit orbit-one" />
             <div className="signal-orbit orbit-two" />
@@ -2631,7 +2643,7 @@ function IntelligenceWorkspace({
 
           <div className="scene-controls">
             <span><Icon size={14} /> {detail.status}</span>
-            <span>Animated 2D intelligence visual Ã‚Â· No 3D scene</span>
+            <span>Animated 2D intelligence visual · No 3D scene</span>
           </div>
         </section>
 
@@ -2718,7 +2730,7 @@ function IntelligenceWorkspace({
                 </div>
                 <div className="detail-row">
                   <span>Sample entities</span>
-                  <strong>Accounts Ã‚Â· Merchants Ã‚Â· Devices</strong>
+                  <strong>Accounts · Merchants · Devices</strong>
                 </div>
                 <div className="detail-row">
                   <span>Relationship data</span>
@@ -2789,7 +2801,7 @@ function GlobalActivityPanel() {
           <GlobeScene />
           <div className="globe-overlay-label">
             <span><i /> GLOBAL NETWORK / SIMULATED</span>
-            <span><MapPin size={12} /> 17.3850Ã‚Â° N Ã‚Â· 78.4867Ã‚Â° E</span>
+            <span><MapPin size={12} /> 17.3850° N · 78.4867° E</span>
           </div>
           <div className="globe-holo-card holo-card-a"><small>GLOBAL ROUTES</small><b>08,492</b><i>+12.8%</i></div>
           <div className="globe-holo-card holo-card-b"><small>NETWORK SIGNAL</small><b>ACTIVE</b><i>SIMULATED</i></div>
@@ -3055,7 +3067,7 @@ function OverviewDashboard({
       >
         <span>NIORYX INTELLIGENCE PLATFORM</span>
         <span>INSPIRED BY TIMELESS VALUES. ENGINEERED FOR THE FUTURE.</span>
-        <span>CREATED BY VINAY KONDA REDDY Ãƒâ€šÃ‚Â· AVYRNEX LABS</span>
+        <span>CREATED BY VINAY KONDA REDDY · AVYRNEX LABS</span>
       </motion.div>
     </motion.div>
   )
@@ -3127,7 +3139,13 @@ function TransactionsPage({
 
 /* ---------------- AUTHENTICATION ---------------- */
 
-function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
+function SignIn({
+  onLogin,
+  onClose,
+}: {
+  onLogin: (token: string) => void
+  onClose?: () => void
+}) {
   type AuthMode = 'login' | 'register' | 'forgot' | 'resend'
   const [mode, setMode] = useState<AuthMode>('login')
   const [email, setEmail] = useState('')
@@ -3149,7 +3167,14 @@ function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
     setMode(next)
   }
 
-  const readError = (payload: any, fallback: string) =>
+  const readError = (
+    payload: {
+      error?: { message?: string }
+      detail?: string
+      message?: string
+    } | null | undefined,
+    fallback: string
+  ) =>
     payload?.error?.message || payload?.detail || payload?.message || fallback
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -3340,7 +3365,8 @@ function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
             <button type="button" onClick={() => switchMode('resend')} style={authLinkStyle}>RESEND EMAIL VERIFICATION</button>
             <button type="button" onClick={() => switchMode('register')} style={authLinkStyle}>CREATE AN ACCOUNT</button>
           </>}
-          {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} style={authLinkStyle}>â†Â BACK TO SIGN IN</button>}
+          {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} style={authLinkStyle}>← BACK TO SIGN IN</button>}
+          {onClose && <button type="button" onClick={onClose} style={authLinkStyle}>← BACK TO LIVE DASHBOARD</button>}
         </div>
 
         <p style={{ color: '#777d7e', fontSize: 10, textAlign: 'center', margin: '24px 0 0', letterSpacing: '1px' }}>
@@ -3465,10 +3491,14 @@ function Topbar({
   onMenu,
   onSearch,
   onLogout,
+  signedIn,
+  onSignIn,
 }: {
   onMenu: () => void
   onSearch: () => void
   onLogout: () => void
+  signedIn: boolean
+  onSignIn: () => void
 }) {
   const [time, setTime] = useState(new Date())
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -3563,6 +3593,17 @@ function Topbar({
           </AnimatePresence>
         </div>
 
+        {!signedIn ? (
+          <button className="outline-button" onClick={onSignIn}>
+            Sign in
+          </button>
+        ) : (
+          <button className="outline-button" onClick={onLogout}>
+            Sign out
+          </button>
+        )}
+
+        {signedIn && (
         <div className="topbar-popover-wrap">
           <button
             className="profile-button"
@@ -3597,6 +3638,7 @@ function Topbar({
             )}
           </AnimatePresence>
         </div>
+        )}
       </div>
     </header>
   )
@@ -3624,19 +3666,30 @@ export default function App() {
   const [refreshVersion, setRefreshVersion] = useState(0)
   
 
+  // The dashboard is public. The sign-in screen opens only when asked for.
+  const [signInOpen, setSignInOpen] = useState(false)
+
   const enterDashboard = () => setShowIntro(false)
   const handleLogout = () => {
+    const token = accessToken
     sessionStorage.removeItem('nioryx_access_token')
     setAccessToken(null)
-    setLiveTransactions([])
     setSelectedTransaction(null)
     setTransactionError(null)
     setActivePage('Overview')
+
+    // Also end the session on the server (best effort).
+    if (token) {
+      void fetch('/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {})
+    }
   }
 
+  // The live transaction feed is public. When signed in, the token is sent
+  // so the backend can apply account-specific rules.
   useEffect(() => {
-    if (!accessToken) return
-
     const controller = new AbortController()
 
     const loadTransactions = async () => {
@@ -3648,19 +3701,20 @@ export default function App() {
           '/api/v1/transactions?page=1&page_size=100',
           {
             method: 'GET',
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-            },
+            headers: accessToken
+              ? { Authorization: `Bearer ${accessToken}` }
+              : undefined,
             signal: controller.signal,
           }
         )
 
-        if (response.status === 401) {
+        if (response.status === 401 && accessToken) {
+          // Expired or revoked session: drop it and fall back to the
+          // public feed (this effect re-runs once the token is cleared).
           sessionStorage.removeItem('nioryx_access_token')
           setAccessToken(null)
-          setLiveTransactions([])
           setTransactionError(
-            'Your session has expired. Please sign in again.'
+            'Your session has expired. Showing the public live feed. Sign in again to use account features.'
           )
           setTransactionLoading(false)
           return
@@ -3720,7 +3774,7 @@ export default function App() {
           amount: Number(item.amount),
           location: String(item.location),
           time: Number.isNaN(date.getTime())
-            ? 'Ã¢â‚¬â€'
+            ? '—'
             : date.toLocaleString(),
           risk,
           score,
@@ -3790,13 +3844,16 @@ export default function App() {
             key="nioryx-intro"
             onEnter={enterDashboard}
           />
-        ) : !accessToken ? (
+        ) : signInOpen && !accessToken ? (
           <SignIn
             key="nioryx-sign-in"
             onLogin={(token) => {
               sessionStorage.setItem('nioryx_access_token', token)
               setAccessToken(token)
+              setTransactionError(null)
+              setSignInOpen(false)
             }}
+            onClose={() => setSignInOpen(false)}
           />
         ) : (
           <motion.div
@@ -3824,6 +3881,8 @@ export default function App() {
                 onMenu={() => setSidebarOpen(true)}
                 onSearch={() => setSearchOpen(true)}
                 onLogout={handleLogout}
+                signedIn={Boolean(accessToken)}
+                onSignIn={() => setSignInOpen(true)}
               />
 
               <div className="page-content">
@@ -3855,7 +3914,7 @@ export default function App() {
 
                 {transactionLoading && (
                   <div role="status" className="workspace-disclaimer">
-                    Loading authenticated transaction records...
+                    Loading live transaction records...
                   </div>
                 )}
 

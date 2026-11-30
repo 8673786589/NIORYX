@@ -36,7 +36,7 @@ from core.logging_config import configure_logging
 from core.request_middleware import RequestTracingMiddleware
 from auth.routes import router as auth_router
 from auth.google_routes import router as google_auth_router
-from auth.dependencies import get_current_user
+from auth.dependencies import get_current_user, get_optional_user
 
 
 load_dotenv()
@@ -302,11 +302,12 @@ def resolve_transaction_user_filter(
     requested_user_id: str | None
 ) -> str | None:
     """
+    Anonymous visitors see the public live feed (all transactions, read-only).
     Analysts are restricted to their own transactions.
     Administrators may view all transactions or filter by user.
     """
 
-    if current_user.role == "admin":
+    if current_user is None or current_user.role == "admin":
         return requested_user_id
 
     if (
@@ -398,7 +399,7 @@ def get_transactions(
     user_id: str | None = Query(default=None, min_length=1),
     risk_level: RiskLevel | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_optional_user)
 ):
     authorized_user_filter = resolve_transaction_user_filter(
         current_user,
@@ -447,7 +448,7 @@ def get_transactions_v1(
     user_id: str | None = Query(default=None, min_length=1),
     risk_level: RiskLevel | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_optional_user)
 ):
     authorized_user_filter = resolve_transaction_user_filter(
         current_user,

@@ -113,6 +113,27 @@ def get_current_user(
     return user
 
 
+def get_optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(
+        bearer_scheme
+    ),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """
+    For public, read-only routes.
+
+    - No Authorization header: return None (anonymous visitor).
+    - A token is sent: validate it exactly like get_current_user,
+      so an expired or revoked token still gets a 401 and the
+      frontend knows to clear it.
+    """
+
+    if credentials is None:
+        return None
+
+    return get_current_user(credentials=credentials, db=db)
+
+
 def require_roles(*allowed_roles: str):
     """
     Create a dependency that restricts access to specified roles.

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from auth.dependencies import get_current_user
+from auth.dependencies import get_current_user, get_optional_user
 from dataset_intelligence.builtin_datasets import list_builtin_datasets
 from dataset_intelligence.paysim_adapter import process_paysim
 from dataset_intelligence.registry import (
@@ -19,10 +19,12 @@ from dataset_intelligence.upload_routes import router as upload_router
 
 logger = logging.getLogger("nioryx.dataset_intelligence")
 
+# No router-wide login requirement: built-in datasets are public (read-only).
+# Each route below declares its own access rule; the upload router keeps its
+# own router-wide login requirement.
 router = APIRouter(
     prefix="/api/v1/datasets",
     tags=["Dataset Intelligence"],
-    dependencies=[Depends(get_current_user)],
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -78,8 +80,9 @@ def get_user_identifier(user):
 # --------------------------------------------------
 
 @router.get("")
-def list_datasets(user=Depends(get_current_user)):
-    owner_id = get_user_identifier(user)
+def list_datasets(user=Depends(get_optional_user)):
+    # Anonymous visitors see built-in datasets only.
+    owner_id = get_user_identifier(user) if user is not None else None
 
     registry = read_registry()
 
@@ -108,7 +111,7 @@ def list_datasets(user=Depends(get_current_user)):
     owned_datasets = [
         dataset
         for dataset in stored_datasets
-        if dataset.get("owner_id") == owner_id
+        if owner_id is not None and dataset.get("owner_id") == owner_id
     ]
 
     # Built-in datasets appear first, followed by user uploads.
@@ -122,7 +125,7 @@ def list_datasets(user=Depends(get_current_user)):
 # PAYSIM STATUS
 # --------------------------------------------------
 
-@router.get("/paysim/status")
+@router.get("/paysim/status", dependencies=[Depends(get_current_user)])
 def paysim_status():
     entry = get_dataset("paysim")
 
@@ -143,7 +146,7 @@ def paysim_status():
 # PAYSIM IMPORT
 # --------------------------------------------------
 
-@router.post("/paysim/import")
+@router.post("/paysim/import", dependencies=[Depends(get_current_user)])
 def import_paysim():
     existing = get_dataset("paysim")
 
