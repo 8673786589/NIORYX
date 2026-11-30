@@ -1,174 +1,222 @@
-import { motion } from 'framer-motion'
+import { Activity, Gauge, IndianRupee, RefreshCw, ShieldAlert } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { AlertFeed } from '../features/dashboard/AlertFeed'
+import { KpiCard } from '../features/dashboard/KpiCard'
+import { RecentTransactions } from '../features/dashboard/RecentTransactions'
+import { RiskHeatmap } from '../features/dashboard/RiskHeatmap'
+import { RiskMix } from '../features/dashboard/RiskMix'
+import { TrendChart } from '../features/dashboard/TrendChart'
 import {
-  Activity,
-  AlertTriangle,
-  ChevronDown,
-  CircleDollarSign,
-  Clock3,
-  RefreshCw,
-  ShieldAlert,
-  Zap
-} from 'lucide-react'
-import { useState } from 'react'
-import { GlobalActivityPanel } from '../components/GlobalActivityPanel'
-import { MetricCard } from '../components/MetricCard'
-import { SignalList } from '../components/SignalList'
-import { TransactionTable } from '../components/TransactionTable'
-import { ActivityChart } from '../components/charts/ActivityChart'
-import { RiskRing } from '../components/charts/RiskRing'
-import { stagger } from '../lib/motion'
+  alertsFrom,
+  dailyTrend,
+  filterByRange,
+  inr,
+  kpis,
+  ranges,
+  relativeTime,
+  riskHeatmap,
+  riskMix,
+  type RangeKey,
+} from '../features/dashboard/metrics'
 import type { Transaction } from '../types/domain'
+import { Badge, Button, Card, ErrorState, Skeleton, cn, focusRing } from '../ui'
 
-/* ---------------- OVERVIEW DASHBOARD ---------------- */
+/** Re-renders every `ms` so "updated 20s ago" stays current. */
+function useNow(ms: number) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), ms)
+    return () => window.clearInterval(timer)
+  }, [ms])
+  return now
+}
+
+function DashboardSkeleton() {
+  return (
+    <div role="status" className="flex flex-col gap-4">
+      <span className="sr-only">Loading live dashboard</span>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Card key={i}><Skeleton width="50%" height={12} /><Skeleton className="mt-4" width="70%" height={32} /><Skeleton className="mt-3" width="40%" height={10} /></Card>
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2"><Skeleton height={220} /></Card>
+        <Card><Skeleton height={220} /></Card>
+      </div>
+    </div>
+  )
+}
 
 export function OverviewDashboard({
+  transactions,
+  total,
+  loading,
+  refreshing,
+  error,
+  updatedAt,
+  onRefresh,
   onSelectTransaction,
   onNavigate,
-  onRefresh,
-  refreshing,
-  transactions,
 }: {
-  onSelectTransaction: (transaction: Transaction) => void
-  onNavigate: (page: string) => void
-  onRefresh: () => void
-  refreshing: boolean
   transactions: Transaction[]
+  /** Rows in the database (the feed holds the latest 100). */
+  total: number
+  /** First load, no data yet. */
+  loading: boolean
+  /** A request is running (first load or background refresh). */
+  refreshing: boolean
+  error: string | null
+  updatedAt: Date | null
+  onRefresh: () => void
+  onSelectTransaction: (t: Transaction) => void
+  onNavigate: (page: string) => void
 }) {
-  const [period, setPeriod] = useState('Last 24 hours')
+  const [range, setRange] = useState<RangeKey>('all')
+  const now = useNow(10_000)
 
-  const flaggedTransactions = transactions.filter(
-    transaction => transaction.risk !== 'Low'
-  )
+  const view = useMemo(() => {
+    const inRange = filterByRange(transactions, range, now)
+    const heat = riskHeatmap(inRange)
+    return {
+      inRange,
+      kpi: kpis(inRange),
+      trend: dailyTrend(inRange, range, now),
+      mix: riskMix(inRange),
+      heat,
+      alerts: alertsFrom(inRange),
+    }
+  }, [transactions, range, now])
 
-  const highRiskTransactions = transactions.filter(
-    transaction =>
-      transaction.risk === 'High' || transaction.risk === 'Critical'
-  )
-
-  const flaggedValue = flaggedTransactions.reduce(
-    (total, transaction) => total + transaction.amount,
-    0
-  )
-
-  const formatINR = (amount: number) =>
-    new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(amount)
+  const partial = total > transactions.length
 
   return (
-    <motion.div
-      className="dashboard-page"
-      variants={stagger}
-      initial="hidden"
-      animate="visible"
-    >
-      <div className="dashboard-topline">
-        <span className="eyebrow"><i /> SYSTEM OVERVIEW / ACCOUNT DATA</span>
-
-        <motion.button
-          className="outline-button"
-          onClick={onRefresh}
-          whileHover={{ y: -2 }}
-          whileTap={{ scale: 0.97 }}
-        >
-          <RefreshCw size={14} className={refreshing ? 'refresh-spin' : ''} />
-          {refreshing ? 'Refreshing...' : 'Refresh view'}
-        </motion.button>
-      </div>
-
-      <div className="dashboard-title-row">
-        <div>
-          <h1>Intelligence, <span>in focus.</span></h1>
-          <p>A clearer view of financial activity, emerging risk and signals that matter.</p>
+    <div className="flex flex-col gap-6 font-sans text-fg">
+      {/* Header */}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="m-0 font-display text-3xl font-semibold">Overview</h1>
+          <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-3">
+            <Badge tone="signal">Live</Badge>
+            <span>
+              {updatedAt ? `Updated ${relativeTime(updatedAt.getTime(), now)}` : 'Connecting…'}
+              {' · '}refreshes every 30s
+            </span>
+            {transactions.length > 0 && (
+              <span>
+                {partial
+                  ? `Latest ${transactions.length} of ${total.toLocaleString('en-IN')} transactions`
+                  : `${total.toLocaleString('en-IN')} transactions`}
+              </span>
+            )}
+          </p>
         </div>
 
-        <label className="period-select-wrap">
-          <Clock3 size={14} />
-          <select value={period} onChange={e => setPeriod(e.target.value)}>
-            <option>Last 24 hours</option>
-            <option>Last 7 days</option>
-            <option>Last 30 days</option>
-          </select>
-          <ChevronDown size={13} />
-        </label>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Time range" className="flex rounded-md border border-line bg-surface-1 p-1">
+            {ranges.map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                aria-pressed={range === r.key}
+                onClick={() => setRange(r.key)}
+                className={cn(
+                  'h-8 cursor-pointer rounded-sm border-0 px-3 text-sm transition-colors duration-(--duration-fast)',
+                  range === r.key ? 'bg-surface-3 text-fg' : 'bg-transparent text-fg-3 hover:text-fg-2',
+                  focusRing
+                )}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <Button
+            size="sm"
+            onClick={onRefresh}
+            disabled={refreshing}
+            icon={<RefreshCw size={14} aria-hidden="true" className={refreshing ? 'animate-spin' : ''} />}
+          >
+            Refresh
+          </Button>
+        </div>
+      </header>
 
-      <div className="demo-banner">
-        <AlertTriangle size={16} />
-        <strong>DEMONSTRATION DATA</strong>
-        <span>
-          All figures and risk classifications are illustrative and are not connected to live financial systems.
-        </span>
-      </div>
+      {loading ? (
+        <DashboardSkeleton />
+      ) : error && transactions.length === 0 ? (
+        <ErrorState title="Live feed unavailable" message={error} onRetry={onRefresh} />
+      ) : (
+        <>
+          {error && (
+            <p role="alert" className="m-0 rounded-md border border-danger/35 bg-danger/5 px-4 py-2 text-sm text-fg-2">
+              Last refresh failed: {error} Showing the data from the previous successful load.
+            </p>
+          )}
 
-      <motion.div className="metrics-grid" variants={stagger}>
-        <MetricCard
-          label="Transactions loaded"
-          value={transactions.length.toLocaleString('en-IN')}
-          change="API records"
-          icon={Activity}
-          accent="lime"
-          index={0}
-        />
+          {/* KPIs */}
+          <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiCard
+              label="Transactions"
+              value={view.kpi.count}
+              format={(n) => Math.round(n).toLocaleString('en-IN')}
+              detail={range === 'all' ? 'In the live feed' : `In the last ${ranges.find((r) => r.key === range)?.label}`}
+              icon={Activity}
+              glow="signal"
+            />
+            <KpiCard
+              label="Flagged (high + critical)"
+              value={view.kpi.flagged}
+              format={(n) => Math.round(n).toLocaleString('en-IN')}
+              detail={`${(view.kpi.flaggedShare * 100).toFixed(1)}% of transactions`}
+              icon={ShieldAlert}
+              glow={view.kpi.flagged > 0 ? 'critical' : 'none'}
+            />
+            <KpiCard
+              label="Average risk score"
+              value={view.kpi.avgScore}
+              format={(n) => n.toFixed(1)}
+              detail="0 = no signals · 100 = maximum"
+              icon={Gauge}
+            />
+            <KpiCard
+              label="Transaction volume"
+              value={view.kpi.volume}
+              format={(n) => inr(n, true)}
+              detail={`${inr(view.kpi.flaggedVolume, true)} flagged`}
+              icon={IndianRupee}
+            />
+          </section>
 
-        <MetricCard
-          label="Flagged transactions"
-          value={flaggedTransactions.length.toLocaleString('en-IN')}
-          change="Non-low risk"
-          icon={ShieldAlert}
-          accent="gold"
-          index={1}
-        />
+          {/* Trend + alerts */}
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="min-w-0 lg:col-span-2">
+              <TrendChart points={view.trend} />
+            </div>
+            <AlertFeed
+              alerts={view.alerts}
+              totalFlagged={view.kpi.flagged}
+              now={now}
+              onSelect={onSelectTransaction}
+              onViewAll={() => onNavigate('Risk monitoring')}
+            />
+          </div>
 
-        <MetricCard
-          label="Flagged transaction value"
-          value={formatINR(flaggedValue)}
-          change="Combined amount"
-          icon={CircleDollarSign}
-          accent="white"
-          index={2}
-        />
+          {/* Heatmap + mix */}
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="min-w-0 lg:col-span-2">
+              <RiskHeatmap cells={view.heat.cells} max={view.heat.max} />
+            </div>
+            <RiskMix mix={view.mix} />
+          </div>
 
-        <MetricCard
-          label="High-risk transactions"
-          value={highRiskTransactions.length.toLocaleString('en-IN')}
-          change="High / critical"
-          icon={Zap}
-          accent="red"
-          index={3}
-        />
-      </motion.div>
-
-      <div className="dashboard-primary-grid">
-        <GlobalActivityPanel />
-
-        <SignalList
-          onSelect={() => onNavigate('Fraud intelligence')}
-        />
-      </div>
-
-      <div className="dashboard-secondary-grid">
-        <ActivityChart />
-        <RiskRing transactions={transactions} />
-      </div>
-
-      <TransactionTable
-        onSelect={onSelectTransaction}
-        transactions={transactions}
-      />
-
-      <motion.div
-        className="dashboard-footer"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.7 }}
-      >
-        <span>NIORYX INTELLIGENCE PLATFORM</span>
-        <span>INSPIRED BY TIMELESS VALUES. ENGINEERED FOR THE FUTURE.</span>
-        <span>CREATED BY VINAY KONDA REDDY · AVYRNEX LABS</span>
-      </motion.div>
-    </motion.div>
+          <RecentTransactions
+            transactions={view.inRange}
+            now={now}
+            onSelect={onSelectTransaction}
+            onViewAll={() => onNavigate('Transactions')}
+          />
+        </>
+      )}
+    </div>
   )
 }

@@ -10,9 +10,12 @@ export type Transaction = {
   time: string
   risk: Risk
   score: number
+  /** Raw ISO timestamp from the API (used for trends and the heatmap). */
+  timestamp?: string
+  /** Why the risk engine scored it this way. */
+  reasons?: string[]
+  currency?: string
 }
-
-/* ---------------- TRANSACTION DETAIL DRAWER ---------------- */
 
 /* ---------------- TRANSACTION DETAIL DRAWER ---------------- */
 

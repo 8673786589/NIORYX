@@ -31,15 +31,22 @@ export default function App() {
   // Expired or revoked session: drop it; the feed then reloads publicly.
   const {
     transactions: liveTransactions,
-    loading: transactionLoading,
+    total: transactionTotal,
+    loading: transactionRequestRunning,
+    initialLoading: transactionLoading,
     error: transactionError,
+    updatedAt: transactionsUpdatedAt,
     clearError: clearTransactionError,
     refresh: refreshTransactions,
     reload: reloadTransactions,
-  } = useLiveTransactions(accessToken, () => {
-    sessionStorage.removeItem('nioryx_access_token')
-    setAccessToken(null)
-  })
+  } = useLiveTransactions(
+    accessToken,
+    () => {
+      sessionStorage.removeItem('nioryx_access_token')
+      setAccessToken(null)
+    },
+    { pollMs: 30_000 }
+  )
 
   // The dashboard is public. The sign-in screen opens only when asked for.
   const [signInOpen, setSignInOpen] = useState(false)
@@ -75,7 +82,7 @@ export default function App() {
   })
 
   // Menu counts come from the live feed only (no hard-coded numbers).
-  const feedReady = !transactionLoading && !transactionError
+  const feedReady = liveTransactions.length > 0 || (!transactionLoading && !transactionError)
   const counts = feedReady
     ? {
         transactions: liveTransactions.length,
@@ -88,11 +95,15 @@ export default function App() {
   const page =
     activePage === 'Overview' ? (
       <OverviewDashboard
+        transactions={liveTransactions}
+        total={transactionTotal}
+        loading={transactionLoading}
+        refreshing={transactionRequestRunning}
+        error={transactionError}
+        updatedAt={transactionsUpdatedAt}
+        onRefresh={refreshTransactions}
         onSelectTransaction={setSelectedTransaction}
         onNavigate={navigate}
-        onRefresh={refreshTransactions}
-        refreshing={transactionLoading}
-        transactions={liveTransactions}
       />
     ) : activePage === 'Transactions' ? (
       <TransactionsPage
@@ -157,13 +168,14 @@ export default function App() {
                     </motion.div>
                   </AnimatePresence>
 
-                  {transactionLoading && (
+                  {/* The Overview shows its own loading/error states. */}
+                  {activePage !== 'Overview' && transactionLoading && (
                     <div role="status" className="workspace-disclaimer">
                       Loading live transaction records...
                     </div>
                   )}
 
-                  {transactionError && (
+                  {activePage !== 'Overview' && transactionError && (
                     <div role="alert" className="workspace-disclaimer">
                       <AlertTriangle size={14} />
                       {transactionError}
@@ -177,7 +189,8 @@ export default function App() {
                     </div>
                   )}
 
-                  {!transactionLoading &&
+                  {activePage !== 'Overview' &&
+                    !transactionLoading &&
                     !transactionError &&
                     liveTransactions.length === 0 && (
                       <div className="workspace-disclaimer">

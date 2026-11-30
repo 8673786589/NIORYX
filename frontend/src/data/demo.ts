@@ -1,48 +1,15 @@
 import {
-  AlertTriangle,
   BrainCircuit,
   Database,
   FileSearch,
   FileText,
   Fingerprint,
   Globe2,
-  MapPin,
   Network,
   ShieldAlert,
   Wallet
 } from 'lucide-react'
 import { WorkspaceVisualMarker } from '../pages/IntelligenceWorkspace'
-
-/* ---------------- ACTIVITY CHART ---------------- */
-
-export const activityData = [
-  35, 48, 43, 61, 49, 68, 53, 46,
-  72, 57, 83, 64, 74, 55, 88, 69,
-  78, 61, 92, 73, 84, 67, 96, 76,
-]
-
-/* ---------------- PRIORITY SIGNALS ---------------- */
-
-export const signals = [
-  {
-    title: 'Velocity spike detected',
-    description: 'Singapore · 4 min ago',
-    risk: 'critical',
-    icon: AlertTriangle,
-  },
-  {
-    title: 'Identity pattern mismatch',
-    description: 'Frankfurt · 12 min ago',
-    risk: 'high',
-    icon: Fingerprint,
-  },
-  {
-    title: 'Unusual geographic movement',
-    description: 'Dubai · 21 min ago',
-    risk: 'medium',
-    icon: MapPin,
-  },
-]
 
 export const workspaceDetails: Record<string, {
   eyebrow: string
