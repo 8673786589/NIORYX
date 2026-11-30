@@ -227,6 +227,10 @@ export function SignIn({
         {onClose && (
           <button type="button" onClick={onClose} className={link}>← Back to the dashboard</button>
         )}
+        <span className="flex justify-center gap-4 text-xs">
+          <a href="/privacy.html" className={link}>Privacy</a>
+          <a href="/terms.html" className={link}>Terms</a>
+        </span>
       </div>
     </motion.main>
   )

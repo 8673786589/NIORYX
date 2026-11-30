@@ -1,0 +1,19 @@
+/* Shared style for /privacy.html and /terms.html (NIORYX colours). */
+:root { color-scheme: dark; }
+body {
+  margin: 0;
+  background: #07090c;
+  color: #a7b1bf;
+  font: 16px/1.65 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+h1 { margin: 1.5rem 0 0.25rem; color: #e6ebf2; font-size: 2rem; }
+h2 { margin: 2rem 0 0.5rem; color: #e6ebf2; font-size: 1.15rem; }
+.meta { margin: 0; color: #8691a0; font-size: 0.85rem; }
+strong { color: #e6ebf2; font-weight: 600; }
+ul { padding-left: 1.2rem; }
+li { margin: 0.35rem 0; }
+a { color: #d6b36a; }
+a:focus-visible { outline: 2px solid #5ee6d8; outline-offset: 2px; }
+.back { text-decoration: none; font-size: 0.9rem; letter-spacing: 0.1em; }
+.links { margin-top: 2.5rem; }
