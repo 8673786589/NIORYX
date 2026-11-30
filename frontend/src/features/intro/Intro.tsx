@@ -6,6 +6,7 @@ import { useCountUp } from '../../hooks/useCountUp'
 import type { PaySimView } from '../data/paysimSummary'
 import { cn, focusRing } from '../../ui'
 import { DataStorm, PATTERN_END, SCAN_END, SETTLE_END, STORM_END } from './DataStorm'
+import { createIntroScore, type IntroScore } from './introScore'
 
 /*
  * NIORYX intro: "data storm → reveal". The canvas (DataStorm) fills the
@@ -39,7 +40,11 @@ export function Intro({ onEnter, stats }: { onEnter: () => void; stats: PaySimVi
   const reduce = useReducedMotion()
   const [step, setStep] = useState(() => (reduce ? STEPS.length : 0))
   const [soundOn, setSoundOn] = useState(false)
-  const audioRef = useRef<HTMLAudioElement>(null)
+  // Original generated score (see introScore.ts). Browsers only allow
+  // sound after a click, so it starts from the Sound button, in sync
+  // with how far the intro has already played.
+  const scoreRef = useRef<IntroScore | null>(null)
+  const startedAt = useRef(0)
   const enterRef = useRef<HTMLButtonElement>(null)
   const arrived = step >= STEPS.length
   const rows = useCountUp(stats?.rows ?? 0, 1500)
@@ -55,8 +60,14 @@ export function Intro({ onEnter, stats }: { onEnter: () => void; stats: PaySimVi
     if (arrived) enterRef.current?.focus()
   }, [arrived])
 
+  // Intro clock for the music; the music always stops when the intro closes.
+  useEffect(() => {
+    startedAt.current = performance.now()
+    return () => scoreRef.current?.stop()
+  }, [])
+
   const enter = () => {
-    audioRef.current?.pause()
+    scoreRef.current?.stop()
     onEnter()
   }
 
@@ -64,7 +75,7 @@ export function Intro({ onEnter, stats }: { onEnter: () => void; stats: PaySimVi
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' || event.key === 'Enter') {
         event.preventDefault()
-        audioRef.current?.pause()
+        scoreRef.current?.stop()
         onEnter()
       }
     }
@@ -73,16 +84,16 @@ export function Intro({ onEnter, stats }: { onEnter: () => void; stats: PaySimVi
   }, [onEnter])
 
   const toggleSound = async () => {
-    const audio = audioRef.current
-    if (!audio) return
-    if (!audio.paused) {
-      audio.pause()
+    if (soundOn) {
+      scoreRef.current?.stop()
       setSoundOn(false)
       return
     }
     try {
-      audio.volume = 0.6
-      await audio.play()
+      scoreRef.current ??= createIntroScore()
+      // Reduced motion shows the final frame at once, so the music joins there too.
+      const elapsed = reduce ? ARRIVE_AT : (performance.now() - startedAt.current) / 1000
+      await scoreRef.current.start(elapsed)
       setSoundOn(true)
     } catch {
       setSoundOn(false)
@@ -99,7 +110,6 @@ export function Intro({ onEnter, stats }: { onEnter: () => void; stats: PaySimVi
       exit={{ opacity: 0, scale: 1.03, filter: 'blur(6px)', transition: { duration: 0.7, ease: [0.7, 0, 0.2, 1] } }}
       aria-label="NIORYX introduction"
     >
-      <audio ref={audioRef} src="/audio/nioryx-intro.wav" preload="none" loop />
       <DataStorm />
       {/* Centre vignette keeps the copy readable over the full-screen field. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_42%_38%_at_50%_50%,rgb(7_9_12/0.94),rgb(7_9_12/0.6)_55%,transparent_100%)]" />
