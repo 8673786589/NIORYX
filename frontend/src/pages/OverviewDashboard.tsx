@@ -6,18 +6,24 @@ import { RecentTransactions } from '../features/dashboard/RecentTransactions'
 import { RiskHeatmap } from '../features/dashboard/RiskHeatmap'
 import { RiskMix } from '../features/dashboard/RiskMix'
 import { TrendChart } from '../features/dashboard/TrendChart'
+import { FraudBreakdown } from '../features/dashboard/FraudBreakdown'
 import {
   alertsFrom,
+  amountBand,
+  batchTrend,
+  breakdown,
   dailyTrend,
   filterByRange,
-  inr,
+  formatAmount,
   kpis,
+  latestTime,
   ranges,
   relativeTime,
   riskHeatmap,
   riskMix,
   type RangeKey,
 } from '../features/dashboard/metrics'
+import { sourceInfo, type DataSourceKey } from '../features/data/dataSources'
 import type { Transaction } from '../types/domain'
 import { Badge, Button, Card, ErrorState, Skeleton, cn, focusRing } from '../ui'
 
@@ -49,6 +55,7 @@ function DashboardSkeleton() {
 }
 
 export function OverviewDashboard({
+  source,
   transactions,
   total,
   loading,
@@ -59,8 +66,9 @@ export function OverviewDashboard({
   onSelectTransaction,
   onNavigate,
 }: {
+  source: DataSourceKey
   transactions: Transaction[]
-  /** Rows in the database (the feed holds the latest 100). */
+  /** Rows in the database / dataset (we hold the latest 100 or first 1,000). */
   total: number
   /** First load, no data yet. */
   loading: boolean
@@ -75,18 +83,28 @@ export function OverviewDashboard({
   const [range, setRange] = useState<RangeKey>('all')
   const now = useNow(10_000)
 
+  const isLive = source === 'live'
+  const info = sourceInfo(source)
+  const currency = transactions[0]?.currency ?? 'INR'
+
   const view = useMemo(() => {
-    const inRange = filterByRange(transactions, range, now)
+    // Datasets: a sample's simulated time barely changes, so time ranges,
+    // daily trends and time-of-day heatmaps don't apply. They use row-order
+    // batches and a fraud-by-category breakdown instead.
+    const anchor = isLive ? now : latestTime(transactions)
+    const inRange = isLive ? filterByRange(transactions, range, anchor) : transactions
     const heat = riskHeatmap(inRange)
     return {
       inRange,
       kpi: kpis(inRange),
-      trend: dailyTrend(inRange, range, now),
+      trend: isLive ? dailyTrend(inRange, range, anchor) : batchTrend(inRange),
+      groups: breakdown(inRange, source === 'creditcard' ? (t) => amountBand(t.amount) : (t) => t.category),
       mix: riskMix(inRange),
       heat,
       alerts: alertsFrom(inRange),
+      avgAmount: inRange.length ? inRange.reduce((s, t) => s + t.amount, 0) / inRange.length : 0,
     }
-  }, [transactions, range, now])
+  }, [transactions, range, now, isLive, source])
 
   const partial = total > transactions.length
 
@@ -97,15 +115,24 @@ export function OverviewDashboard({
         <div className="flex flex-col gap-2">
           <h1 className="m-0 font-display text-3xl font-semibold">Overview</h1>
           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-3">
-            <Badge tone="signal">Live</Badge>
-            <span>
-              {updatedAt ? `Updated ${relativeTime(updatedAt.getTime(), now)}` : 'Connecting…'}
-              {' · '}refreshes every 30s
-            </span>
+            {isLive ? (
+              <>
+                <Badge tone="signal">Live</Badge>
+                <span>
+                  {updatedAt ? `Updated ${relativeTime(updatedAt.getTime(), now)}` : 'Connecting…'}
+                  {' · '}refreshes every 30s
+                </span>
+              </>
+            ) : (
+              <>
+                <Badge tone="info">Research dataset</Badge>
+                <span>{info.name} · fraud = dataset label</span>
+              </>
+            )}
             {transactions.length > 0 && (
               <span>
                 {partial
-                  ? `Latest ${transactions.length} of ${total.toLocaleString('en-IN')} transactions`
+                  ? `${isLive ? 'Latest' : 'First'} ${transactions.length.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')} transactions`
                   : `${total.toLocaleString('en-IN')} transactions`}
               </span>
             )}
@@ -113,6 +140,7 @@ export function OverviewDashboard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isLive && (
           <div role="group" aria-label="Time range" className="flex rounded-md border border-line bg-surface-1 p-1">
             {ranges.map((r) => (
               <button
@@ -130,6 +158,7 @@ export function OverviewDashboard({
               </button>
             ))}
           </div>
+          )}
           <Button
             size="sm"
             onClick={onRefresh}
@@ -144,7 +173,7 @@ export function OverviewDashboard({
       {loading ? (
         <DashboardSkeleton />
       ) : error && transactions.length === 0 ? (
-        <ErrorState title="Live feed unavailable" message={error} onRetry={onRefresh} />
+        <ErrorState title={isLive ? 'Live feed unavailable' : `${info.label} dataset unavailable`} message={error} onRetry={onRefresh} />
       ) : (
         <>
           {error && (
@@ -159,7 +188,7 @@ export function OverviewDashboard({
               label="Transactions"
               value={view.kpi.count}
               format={(n) => Math.round(n).toLocaleString('en-IN')}
-              detail={range === 'all' ? 'In the live feed' : `In the last ${ranges.find((r) => r.key === range)?.label}`}
+              detail={!isLive ? 'In the loaded sample' : range === 'all' ? 'In the live feed' : `In the last ${ranges.find((r) => r.key === range)?.label}`}
               icon={Activity}
               glow="signal"
             />
@@ -171,18 +200,29 @@ export function OverviewDashboard({
               icon={ShieldAlert}
               glow={view.kpi.flagged > 0 ? 'critical' : 'none'}
             />
-            <KpiCard
-              label="Average risk score"
-              value={view.kpi.avgScore}
-              format={(n) => n.toFixed(1)}
-              detail="0 = no signals · 100 = maximum"
-              icon={Gauge}
-            />
+            {isLive ? (
+              <KpiCard
+                label="Average risk score"
+                value={view.kpi.avgScore}
+                format={(n) => n.toFixed(1)}
+                detail="0 = no signals · 100 = maximum"
+                icon={Gauge}
+              />
+            ) : (
+              // Datasets have labels, not scores: show average size instead.
+              <KpiCard
+                label="Average amount"
+                value={view.avgAmount}
+                format={(n) => formatAmount(n, currency)}
+                detail="Per transaction in this sample"
+                icon={Gauge}
+              />
+            )}
             <KpiCard
               label="Transaction volume"
               value={view.kpi.volume}
-              format={(n) => inr(n, true)}
-              detail={`${inr(view.kpi.flaggedVolume, true)} flagged`}
+              format={(n) => formatAmount(n, currency, true)}
+              detail={`${formatAmount(view.kpi.flaggedVolume, currency, true)} ${isLive ? 'flagged' : 'labelled fraud'}`}
               icon={IndianRupee}
             />
           </section>
@@ -190,7 +230,7 @@ export function OverviewDashboard({
           {/* Trend + alerts */}
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-2">
-              <TrendChart points={view.trend} />
+              <TrendChart points={view.trend} simulated={!isLive} />
             </div>
             <AlertFeed
               alerts={view.alerts}
@@ -204,7 +244,15 @@ export function OverviewDashboard({
           {/* Heatmap + mix */}
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-2">
-              <RiskHeatmap cells={view.heat.cells} max={view.heat.max} />
+              {isLive ? (
+                <RiskHeatmap cells={view.heat.cells} max={view.heat.max} />
+              ) : (
+                <FraudBreakdown
+                  title={source === 'creditcard' ? 'Fraud by amount band' : source === 'paysim' ? 'Fraud by payment type' : 'Fraud by category'}
+                  subtitle="Where labelled fraud concentrates in this sample"
+                  rows={view.groups}
+                />
+              )}
             </div>
             <RiskMix mix={view.mix} />
           </div>

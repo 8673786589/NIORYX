@@ -1,6 +1,6 @@
 import type { Transaction } from '../../types/domain'
 import { Button, Card, RiskBadge, Table, TBody, Td, Th, THead, Tr, cn, focusRing } from '../../ui'
-import { inr, relativeTime, timeOf } from './metrics'
+import { formatAmount, relativeTime, timeOf } from './metrics'
 
 /** Latest transactions. The ID is a button that opens the details drawer. */
 export function RecentTransactions({
@@ -48,10 +48,10 @@ export function RecentTransactions({
               </Td>
               <Td className="max-w-48 truncate text-fg">{t.merchant}</Td>
               <Td className="max-md:hidden">{t.location}</Td>
-              <Td numeric>{inr(t.amount)}</Td>
+              <Td numeric>{formatAmount(t.amount, t.currency)}</Td>
               <Td numeric>{t.score}</Td>
               <Td><RiskBadge level={t.risk} /></Td>
-              <Td className="font-mono text-xs whitespace-nowrap max-sm:hidden">{relativeTime(timeOf(t), now)}</Td>
+              <Td className="font-mono text-xs whitespace-nowrap max-sm:hidden">{t.source === 'dataset' ? t.time : relativeTime(timeOf(t), now)}</Td>
             </Tr>
           ))}
         </TBody>

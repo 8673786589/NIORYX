@@ -59,12 +59,45 @@ const startOfDay = (time: number) => {
 
 export type TrendPoint = { day: number; label: string; total: number; flagged: number }
 
-/** One point per calendar day (local time), including empty days. Max 90 days. */
+const HOUR = 60 * 60 * 1000
+const startOfHour = (time: number) => Math.floor(time / HOUR) * HOUR
+
+/** Latest timestamp in the data (anchor for simulated dataset timelines). */
+export function latestTime(txs: Transaction[]) {
+  const times = txs.map(timeOf).filter(Number.isFinite)
+  return times.length ? Math.max(...times) : Date.now()
+}
+
+/** Hourly points, used when all data falls within about a day. */
+function hourlyTrend(txs: Transaction[], start: number, end: number): TrendPoint[] {
+  const points = new Map<number, TrendPoint>()
+  const format = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })
+  for (let t = startOfHour(start); t <= end; t += HOUR) {
+    points.set(t, { day: t, label: format.format(t), total: 0, flagged: 0 })
+  }
+  for (const tx of txs) {
+    const time = timeOf(tx)
+    const point = Number.isFinite(time) ? points.get(startOfHour(time)) : undefined
+    if (!point) continue
+    point.total++
+    if (isFlagged(tx)) point.flagged++
+  }
+  return [...points.values()]
+}
+
+/**
+ * One point per calendar day (local time), including empty days, max 90.
+ * If everything falls within ~a day, switches to hourly points.
+ */
 export function dailyTrend(txs: Transaction[], range: RangeKey, now = Date.now()): TrendPoint[] {
   const times = txs.map(timeOf).filter(Number.isFinite)
   const ms = ranges.find((r) => r.key === range)?.ms
-  const end = startOfDay(ms ? now : times.length ? Math.max(...times) : now)
-  let start = startOfDay(ms ? now - ms : times.length ? Math.min(...times) : now)
+  const rawEnd = ms ? now : times.length ? Math.max(...times) : now
+  const rawStart = ms ? now - ms : times.length ? Math.min(...times) : now
+  if (rawEnd - rawStart <= 1.5 * DAY) return hourlyTrend(txs, rawStart, rawEnd)
+
+  const end = startOfDay(rawEnd)
+  let start = startOfDay(rawStart)
   if ((end - start) / DAY > 89) start = end - 89 * DAY
 
   const points = new Map<number, TrendPoint>()
@@ -87,7 +120,52 @@ export function dailyTrend(txs: Transaction[], range: RangeKey, now = Date.now()
   return [...points.values()]
 }
 
-export const heatDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+/**
+ * For research datasets (whose simulated time barely changes in a sample):
+ * split rows in their dataset order into equal batches.
+ */
+export function batchTrend(txs: Transaction[], batches = 20): TrendPoint[] {
+  if (!txs.length) return []
+  const size = Math.ceil(txs.length / batches)
+  const points: TrendPoint[] = []
+  for (let i = 0; i < txs.length; i += size) {
+    const slice = txs.slice(i, i + size)
+    points.push({
+      day: i,
+      label: `Rows ${i + 1}–${i + slice.length}`,
+      total: slice.length,
+      flagged: slice.filter(isFlagged).length,
+    })
+  }
+  return points
+}
+
+export type BreakdownRow = { key: string; count: number; flagged: number; rate: number }
+
+/** Count and fraud rate per group (e.g. payment type or category). */
+export function breakdown(txs: Transaction[], groupOf: (t: Transaction) => string): BreakdownRow[] {
+  const groups = new Map<string, BreakdownRow>()
+  for (const t of txs) {
+    const key = groupOf(t) || 'Unknown'
+    const row = groups.get(key) ?? { key, count: 0, flagged: 0, rate: 0 }
+    row.count++
+    if (isFlagged(t)) row.flagged++
+    groups.set(key, row)
+  }
+  return [...groups.values()]
+    .map((r) => ({ ...r, rate: r.flagged / r.count }))
+    .sort((a, b) => b.flagged - a.flagged || b.count - a.count)
+}
+
+/** Amount bands, for data without a category (Credit Card dataset). */
+export function amountBand(amount: number) {
+  if (amount < 10) return 'Under 10'
+  if (amount < 100) return '10 – 100'
+  if (amount < 1000) return '100 – 1,000'
+  return '1,000 and over'
+}
+
+export const heatDays =['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 export const heatBuckets = ['00', '03', '06', '09', '12', '15', '18', '21'] // 3-hour blocks
 
 export type HeatCell = { count: number; avgScore: number }
@@ -137,10 +215,18 @@ export function relativeTime(time: number, now = Date.now()) {
   return relative.format(Math.round(seconds / 86400), 'day')
 }
 
-export const inr = (amount: number, compact = false) =>
-  new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
+export const inr = (amount: number, compact = false) => formatAmount(amount, 'INR', compact)
+
+/**
+ * Money in the row's own currency. Unknown currency (e.g. PaySim, which
+ * has none) is shown as a plain number rather than guessing a symbol.
+ */
+export function formatAmount(amount: number, currency = 'INR', compact = false) {
+  const known = /^[A-Z]{3}$/.test(currency)
+  return new Intl.NumberFormat('en-IN', {
+    style: known ? 'currency' : 'decimal',
+    currency: known ? currency : undefined,
+    maximumFractionDigits: compact ? 1 : 0,
     notation: compact ? 'compact' : 'standard',
   }).format(amount)
+}

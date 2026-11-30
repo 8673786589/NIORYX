@@ -1,7 +1,7 @@
 import { ShieldCheck } from 'lucide-react'
 import type { Transaction } from '../../types/domain'
 import { Button, Card, EmptyState, RiskBadge, cn, focusRing } from '../../ui'
-import { inr, relativeTime, timeOf } from './metrics'
+import { formatAmount, relativeTime, timeOf } from './metrics'
 
 /** Newest High/Critical transactions. Click one to open its details. */
 export function AlertFeed({
@@ -46,11 +46,11 @@ export function AlertFeed({
               >
                 <span className="flex items-center justify-between gap-3">
                   <RiskBadge level={t.risk} />
-                  <span className="font-mono text-xs text-fg-3">{relativeTime(timeOf(t), now)}</span>
+                  <span className="font-mono text-xs text-fg-3">{t.source === 'dataset' ? t.time : relativeTime(timeOf(t), now)}</span>
                 </span>
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 truncate text-base text-fg">{t.merchant}</span>
-                  <span className="font-mono text-base text-fg tabular-nums">{inr(t.amount)}</span>
+                  <span className="font-mono text-base text-fg tabular-nums">{formatAmount(t.amount, t.currency)}</span>
                 </span>
                 <span className="truncate text-xs text-fg-3">
                   {t.reasons?.[0] ?? 'No reason recorded'} · {t.location}

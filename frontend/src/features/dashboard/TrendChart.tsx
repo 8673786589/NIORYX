@@ -10,7 +10,7 @@ const TOP = 10
  * Daily transactions vs flagged (High + Critical), drawn with plain SVG
  * (no chart library). Hover, or focus it and use ← →, to read a day.
  */
-export function TrendChart({ points }: { points: TrendPoint[] }) {
+export function TrendChart({ points, simulated = false }: { points: TrendPoint[]; simulated?: boolean }) {
   const [active, setActive] = useState<number | null>(null)
   const n = points.length
   const index = active ?? n - 1
@@ -41,7 +41,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
   return (
     <Card
       title="Fraud trend"
-      subtitle="Transactions per day, and how many were flagged"
+      subtitle={simulated ? 'Labelled fraud per batch of rows, in dataset order' : 'Transactions over time, and how many were flagged'}
       actions={
         <div className="flex items-center gap-4 text-xs text-fg-3">
           <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-signal" />All</span>
@@ -62,7 +62,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
 
           <div
             role="img"
-            aria-label={`Trend chart, ${n} days. Use left and right arrow keys to read each day.`}
+            aria-label={`Trend chart, ${n} points. Use left and right arrow keys to read each point.`}
             tabIndex={0}
             onPointerMove={onPointerMove}
             onPointerLeave={() => setActive(null)}
@@ -97,8 +97,8 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
           </div>
 
           <table className="sr-only">
-            <caption>Transactions and flagged transactions per day</caption>
-            <thead><tr><th>Day</th><th>Transactions</th><th>Flagged</th></tr></thead>
+            <caption>Transactions and flagged transactions over time</caption>
+            <thead><tr><th>Time</th><th>Transactions</th><th>Flagged</th></tr></thead>
             <tbody>
               {points.map((p) => (
                 <tr key={p.day}><td>{p.label}</td><td>{p.total}</td><td>{p.flagged}</td></tr>

@@ -1,15 +1,20 @@
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Database, Film, HelpCircle, LogIn, LogOut, RefreshCw } from 'lucide-react'
 import { Suspense, lazy, useState } from 'react'
-import { SearchOverlay } from './components/SearchOverlay'
 import { TransactionDrawer } from './components/TransactionDrawer'
 import { GoldenCursor } from './components/brand/GoldenCursor'
+import { CommandPalette, type Command } from './features/command/CommandPalette'
+import { ShortcutsDialog } from './features/command/ShortcutsDialog'
+import { goShortcuts } from './features/command/shortcuts'
+import { ActiveDataPanel } from './features/data/ActiveDataPanel'
+import { dataSources, sourceInfo } from './features/data/dataSources'
 import { Intro } from './features/intro/Intro'
+import { useDataSource } from './hooks/useDataSource'
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts'
 import { useLiveTransactions } from './hooks/useLiveTransactions'
 import { AppShell } from './layout/AppShell'
+import { navItems } from './layout/navItems'
 import { pageTransition } from './lib/motion'
-import DatasetIntelligence from './pages/DatasetIntelligence'
 import { IntelligenceWorkspace } from './pages/IntelligenceWorkspace'
 import { OverviewDashboard } from './pages/OverviewDashboard'
 import { SignIn } from './pages/SignInPage'
@@ -17,33 +22,46 @@ import { TransactionsPage } from './pages/TransactionsPage'
 import type { FraudScreenResult, Transaction } from './types/domain'
 import { Skeleton } from './ui'
 
-// Heavy page (graph library): downloaded only when it is opened.
+// Heavy pages (graph library / three.js): downloaded only when opened.
 const NetworkPage = lazy(() => import('./pages/NetworkPage'))
+const DatasetIntelligence = lazy(() => import('./pages/DatasetIntelligence'))
+
+const EMPTY: Transaction[] = []
+const INTRO_SEEN = 'nioryx_intro_seen'
+
+function introSeen() {
+  try {
+    return sessionStorage.getItem(INTRO_SEEN) === '1'
+  } catch {
+    return false
+  }
+}
+
+function PageSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status">
+      <span className="sr-only">{label}</span>
+      <Skeleton height={560} />
+    </div>
+  )
+}
 
 export default function App() {
   const [, setLastFraudScreenResult] =
     useState<FraudScreenResult | null>(null)
-  const [showIntro, setShowIntro] = useState(true)
+  // The intro plays once per browser session (replay it from Ctrl+K).
+  const [showIntro, setShowIntro] = useState(() => !introSeen())
   const [accessToken, setAccessToken] = useState<string | null>(() =>
     sessionStorage.getItem('nioryx_access_token')
   )
   const [activePage, setActivePage] = useState('Overview')
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [selectedTransaction, setSelectedTransaction] =
     useState<Transaction | null>(null)
 
   // Expired or revoked session: drop it; the feed then reloads publicly.
-  const {
-    transactions: liveTransactions,
-    total: transactionTotal,
-    loading: transactionRequestRunning,
-    initialLoading: transactionLoading,
-    error: transactionError,
-    updatedAt: transactionsUpdatedAt,
-    clearError: clearTransactionError,
-    refresh: refreshTransactions,
-    reload: reloadTransactions,
-  } = useLiveTransactions(
+  const live = useLiveTransactions(
     accessToken,
     () => {
       sessionStorage.removeItem('nioryx_access_token')
@@ -52,16 +70,47 @@ export default function App() {
     { pollMs: 30_000 }
   )
 
+  // Which data every module shows: live, or a research dataset.
+  const data = useDataSource()
+  const isLive = data.source === 'live'
+  const active = isLive
+    ? {
+        transactions: live.transactions,
+        total: live.total,
+        loading: live.initialLoading,
+        refreshing: live.loading,
+        error: live.error,
+        updatedAt: live.updatedAt,
+        refresh: live.refresh,
+      }
+    : {
+        transactions: data.dataset?.transactions ?? EMPTY,
+        total: data.dataset?.total ?? 0,
+        loading: data.datasetLoading,
+        refreshing: data.datasetLoading,
+        error: data.datasetError,
+        updatedAt: data.dataset?.loadedAt ?? null,
+        refresh: data.retryDataset,
+      }
+
   // The dashboard is public. The sign-in screen opens only when asked for.
   const [signInOpen, setSignInOpen] = useState(false)
 
-  const enterDashboard = () => setShowIntro(false)
+  const enterDashboard = () => {
+    setShowIntro(false)
+    try {
+      sessionStorage.setItem(INTRO_SEEN, '1')
+    } catch {
+      // Storage blocked: the intro will simply play again next time.
+    }
+  }
+
   const handleLogout = () => {
     const token = accessToken
     sessionStorage.removeItem('nioryx_access_token')
     setAccessToken(null)
     setSelectedTransaction(null)
-    clearTransactionError()
+    live.clearError()
     setActivePage('Overview')
 
     // Also end the session on the server (best effort).
@@ -77,20 +126,60 @@ export default function App() {
     setActivePage(page)
   }
 
+  const inWorkspace = !showIntro && !(signInOpen && !accessToken)
+
   useGlobalShortcuts({
-    onToggleSearch: () => setSearchOpen(value => !value),
+    enabled: inWorkspace,
+    onPalette: () => setPaletteOpen(value => !value),
+    onHelp: () => setHelpOpen(true),
+    onGo: navigate,
+    onRefresh: active.refresh,
     onEscape: () => {
-      setSearchOpen(false)
+      setPaletteOpen(false)
       setSelectedTransaction(null)
     },
   })
 
-  // Menu counts come from the live feed only (no hard-coded numbers).
-  const feedReady = liveTransactions.length > 0 || (!transactionLoading && !transactionError)
+  // Everything the command palette can do (besides searching data).
+  const commands: Command[] = [
+    ...navItems.map(item => {
+      const Icon = item.icon
+      const go = goShortcuts.find(s => s.page === item.name)
+      return {
+        id: `page-${item.name}`,
+        group: 'Pages' as const,
+        label: item.name,
+        hint: item.group.toLowerCase(),
+        icon: <Icon size={16} />,
+        shortcut: go ? `G ${go.key.toUpperCase()}` : undefined,
+        run: () => navigate(item.name),
+      }
+    }),
+    ...dataSources
+      .filter(s => s.key !== data.source)
+      .map(s => ({
+        id: `source-${s.key}`,
+        group: 'Actions' as const,
+        label: `Show ${s.label} data everywhere`,
+        hint: s.description,
+        keywords: 'data source dataset switch paysim banksim credit card live',
+        icon: <Database size={16} />,
+        run: () => data.setSource(s.key),
+      })),
+    { id: 'refresh', group: 'Actions', label: 'Refresh data', icon: <RefreshCw size={16} />, shortcut: 'Shift R', run: active.refresh },
+    accessToken
+      ? { id: 'signout', group: 'Actions', label: 'Sign out', keywords: 'logout log out', icon: <LogOut size={16} />, run: handleLogout }
+      : { id: 'signin', group: 'Actions', label: 'Sign in', keywords: 'login log in account create', icon: <LogIn size={16} />, run: () => setSignInOpen(true) },
+    { id: 'help', group: 'Actions', label: 'Show keyboard shortcuts', keywords: 'help keys', icon: <HelpCircle size={16} />, shortcut: '?', run: () => setHelpOpen(true) },
+    { id: 'intro', group: 'Actions', label: 'Replay intro', keywords: 'animation welcome start', icon: <Film size={16} />, run: () => setShowIntro(true) },
+  ]
+
+  // Menu counts come from the active data only (no hard-coded numbers).
+  const feedReady = active.transactions.length > 0 || (!active.loading && !active.error)
   const counts = feedReady
     ? {
-        transactions: liveTransactions.length,
-        alerts: liveTransactions.filter(
+        transactions: active.transactions.length,
+        alerts: active.transactions.filter(
           t => t.risk === 'High' || t.risk === 'Critical'
         ).length,
       }
@@ -99,39 +188,49 @@ export default function App() {
   const page =
     activePage === 'Overview' ? (
       <OverviewDashboard
-        transactions={liveTransactions}
-        total={transactionTotal}
-        loading={transactionLoading}
-        refreshing={transactionRequestRunning}
-        error={transactionError}
-        updatedAt={transactionsUpdatedAt}
-        onRefresh={refreshTransactions}
+        source={data.source}
+        transactions={active.transactions}
+        total={active.total}
+        loading={active.loading}
+        refreshing={active.refreshing}
+        error={active.error}
+        updatedAt={active.updatedAt}
+        onRefresh={active.refresh}
         onSelectTransaction={setSelectedTransaction}
         onNavigate={navigate}
       />
     ) : activePage === 'Transactions' ? (
       <TransactionsPage
         onSelectTransaction={setSelectedTransaction}
-        transactions={liveTransactions}
+        transactions={active.transactions}
       />
     ) : activePage === 'Dataset Intelligence' ? (
-      <DatasetIntelligence />
+      <Suspense fallback={<PageSkeleton label="Loading dataset intelligence" />}>
+        <DatasetIntelligence />
+      </Suspense>
     ) : activePage === 'Entity network' ? (
-      <Suspense
-        fallback={
-          <div role="status">
-            <span className="sr-only">Loading network page</span>
-            <Skeleton height={560} />
-          </div>
-        }
-      >
+      <Suspense fallback={<PageSkeleton label="Loading network page" />}>
         <NetworkPage
-          transactions={liveTransactions}
+          source={data.source}
+          transactions={active.transactions}
           onSelectTransaction={setSelectedTransaction}
         />
       </Suspense>
     ) : (
-      <IntelligenceWorkspace page={activePage} />
+      <>
+        {/* Every other module shows the active data source too. */}
+        {active.transactions.length > 0 && (
+          <ActiveDataPanel
+            source={data.source}
+            transactions={active.transactions}
+            total={active.total}
+            module={activePage}
+            onSelect={setSelectedTransaction}
+            onNavigate={navigate}
+          />
+        )}
+        <IntelligenceWorkspace page={activePage} />
+      </>
     )
 
   return (
@@ -146,6 +245,7 @@ export default function App() {
             <Intro
               key="nioryx-intro"
               onEnter={enterDashboard}
+              liveCount={live.updatedAt ? live.total : null}
             />
           ) : signInOpen && !accessToken ? (
             <SignIn
@@ -153,7 +253,7 @@ export default function App() {
               onLogin={(token) => {
                 sessionStorage.setItem('nioryx_access_token', token)
                 setAccessToken(token)
-                clearTransactionError()
+                live.clearError()
                 setSignInOpen(false)
               }}
               onClose={() => setSignInOpen(false)}
@@ -171,11 +271,14 @@ export default function App() {
                 signedIn={Boolean(accessToken)}
                 onSignIn={() => setSignInOpen(true)}
                 onSignOut={handleLogout}
-                onSearch={() => setSearchOpen(true)}
+                onSearch={() => setPaletteOpen(true)}
+                onSourceChange={data.setSource}
+                onHelp={() => setHelpOpen(true)}
                 liveStatus={{
-                  loading: transactionLoading,
-                  error: Boolean(transactionError),
-                  count: liveTransactions.length,
+                  loading: active.loading,
+                  error: Boolean(active.error),
+                  count: active.transactions.length,
+                  source: data.source,
                 }}
               >
                 <div className="page-content">
@@ -187,20 +290,20 @@ export default function App() {
                   </AnimatePresence>
 
                   {/* The Overview shows its own loading/error states. */}
-                  {activePage !== 'Overview' && transactionLoading && (
+                  {activePage !== 'Overview' && active.loading && (
                     <div role="status" className="workspace-disclaimer">
-                      Loading live transaction records...
+                      Loading {sourceInfo(data.source).name}…
                     </div>
                   )}
 
-                  {activePage !== 'Overview' && transactionError && (
+                  {activePage !== 'Overview' && active.error && (
                     <div role="alert" className="workspace-disclaimer">
                       <AlertTriangle size={14} />
-                      {transactionError}
+                      {active.error}
                       <button
                         className="outline-button"
-                        onClick={refreshTransactions}
-                        disabled={transactionLoading}
+                        onClick={active.refresh}
+                        disabled={active.refreshing}
                       >
                         Retry
                       </button>
@@ -208,11 +311,11 @@ export default function App() {
                   )}
 
                   {activePage !== 'Overview' &&
-                    !transactionLoading &&
-                    !transactionError &&
-                    liveTransactions.length === 0 && (
+                    !active.loading &&
+                    !active.error &&
+                    active.transactions.length === 0 && (
                       <div className="workspace-disclaimer">
-                        No transaction records have been returned by the API.
+                        No transaction records have been returned for {sourceInfo(data.source).name}.
                       </div>
                     )}
                 </div>
@@ -224,15 +327,27 @@ export default function App() {
                 accessToken={accessToken}
                 onScreenComplete={(result) => {
                   setLastFraudScreenResult(result)
-                  reloadTransactions()
+                  live.reload()
                 }}
               />
 
-              <SearchOverlay
-                open={searchOpen}
-                onClose={() => setSearchOpen(false)}
-                onNavigate={navigate}
+              <CommandPalette
+                open={paletteOpen}
+                onClose={() => setPaletteOpen(false)}
+                commands={commands}
+                transactions={active.transactions}
+                sourceLabel={sourceInfo(data.source).label}
+                accessToken={accessToken}
+                onOpenTransaction={setSelectedTransaction}
+                onOpenCase={(c) => {
+                  navigate('Investigations')
+                  const tx = live.transactions.find(t => t.id === c.transaction_id)
+                  if (tx) setSelectedTransaction(tx)
+                }}
+                onSignIn={() => setSignInOpen(true)}
               />
+
+              <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
             </motion.div>
           )}
         </AnimatePresence>

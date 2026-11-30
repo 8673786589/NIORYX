@@ -35,6 +35,9 @@ export function TransactionDrawer({
     useState(false)
 
   const transactionId = transaction?.id
+  // Research-dataset rows are not in the NIORYX database: they carry a
+  // ground-truth fraud label instead, and cannot be screened or audited.
+  const isDataset = transaction?.source === 'dataset'
 
   // Reset the drawer when a different transaction is opened.
   // Done during render (not in an effect) to avoid an extra render pass.
@@ -49,7 +52,7 @@ export function TransactionDrawer({
   }
 
   useEffect(() => {
-    if (!transactionId || !accessToken) return
+    if (!transactionId || !accessToken || isDataset) return
 
     const controller = new AbortController()
 
@@ -102,7 +105,7 @@ export function TransactionDrawer({
     void loadAuditHistory()
 
     return () => controller.abort()
-  }, [transactionId, accessToken])
+  }, [transactionId, accessToken, isDataset])
 
   const screenTransaction = async () => {
     if (!transaction || screening) return
@@ -295,10 +298,29 @@ export function TransactionDrawer({
 
               <div>
                 <span>Data environment</span>
-                <strong>Authenticated API</strong>
+                <strong>{transaction.sourceLabel ?? 'NIORYX database'}</strong>
               </div>
             </div>
 
+            {isDataset ? (
+              <div className="drawer-screening-section">
+                <div className="panel-eyebrow">DATASET LABEL</div>
+                <h3>{transaction.risk === 'Critical' ? 'Labelled as fraud' : 'Not labelled as fraud'}</h3>
+                {transaction.reasons?.length ? (
+                  <ul>
+                    {transaction.reasons.map((reason, index) => (
+                      <li key={index}>{reason}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="workspace-disclaimer">
+                  This row comes from a built-in research dataset, not the NIORYX
+                  database. Its label is the dataset&apos;s ground truth, so it
+                  cannot be screened or audited here.
+                </p>
+              </div>
+            ) : (
+            <>
             <div className="drawer-screening-section">
               <div className="panel-eyebrow">
                 FRAUD INTELLIGENCE ASSESSMENT
@@ -556,6 +578,8 @@ export function TransactionDrawer({
                   CLOSE AUDIT DETAIL
                 </button>
               </section>
+            )}
+            </>
             )}
 
             <div className="drawer-notice">

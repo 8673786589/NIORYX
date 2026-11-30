@@ -15,7 +15,8 @@ export function Popover({
   /** Accessible name of the button (icon-only buttons need one). */
   label: string
   trigger: ReactNode
-  children: ReactNode
+  /** Content, or a function that receives `close` (e.g. for menus). */
+  children: ReactNode | ((close: () => void) => ReactNode)
   align?: 'left' | 'right'
   panelClassName?: string
 }) {
@@ -23,6 +24,7 @@ export function Popover({
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
+  const buttonId = useId()
 
   useEffect(() => {
     if (!open) return
@@ -49,6 +51,7 @@ export function Popover({
     <div ref={rootRef} className="relative">
       <button
         ref={buttonRef}
+        id={buttonId}
         type="button"
         aria-label={label}
         aria-expanded={open}
@@ -72,7 +75,13 @@ export function Popover({
             panelClassName
           )}
         >
-          {children}
+          {typeof children === 'function'
+            ? children(() => {
+                setOpen(false)
+                // Return focus to the trigger (found by id, not ref).
+                document.getElementById(buttonId)?.focus()
+              })
+            : children}
         </div>
       )}
     </div>

@@ -1,53 +1,35 @@
 import { Maximize2, Minus, Plus, ShieldAlert, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { inr } from '../features/dashboard/metrics'
+import { useMemo, useRef, useState } from 'react'
+import { formatAmount } from '../features/dashboard/metrics'
+import { sourceInfo, type DataSourceKey } from '../features/data/dataSources'
 import { buildGraph, riskRank, type EdgeInput, type GraphNode } from '../features/network/buildGraph'
 import { NetworkCanvas, type NetworkCanvasHandle } from '../features/network/NetworkCanvas'
-import { edgesFromLive, loadDatasetEdges, sources, type SourceKey } from '../features/network/sources'
+import { edgesFromTransactions } from '../features/network/sources'
 import type { Transaction } from '../types/domain'
-import { Badge, Button, Card, EmptyState, ErrorState, RiskBadge, Skeleton, cn, focusRing } from '../ui'
+import { Badge, Button, Card, EmptyState, RiskBadge, cn, focusRing } from '../ui'
 
-// Phones get a smaller, simpler graph (fewer rows to load and draw).
+// Phones get a smaller, simpler graph (fewer nodes to draw).
+const PHONE_ROWS = 400
 const isPhone = () => window.matchMedia('(max-width: 767px)').matches
-
-type DatasetState = { key: SourceKey; edges: EdgeInput[]; totalRows: number } | null
 
 export default function NetworkPage({
   transactions,
+  source,
   onSelectTransaction,
 }: {
   transactions: Transaction[]
+  /** The global data source (chosen in the top bar). */
+  source: DataSourceKey
   onSelectTransaction: (t: Transaction) => void
 }) {
-  const [source, setSource] = useState<SourceKey>('live')
-  const [dataset, setDataset] = useState<DatasetState>(null)
-  const [datasetError, setDatasetError] = useState<{ key: SourceKey; message: string } | null>(null)
-  const [retry, setRetry] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [highlight, setHighlight] = useState(false)
   const canvas = useRef<NetworkCanvasHandle>(null)
-  const pages = useMemo(() => (isPhone() ? 2 : 5), [])
+  const phone = useMemo(() => isPhone(), [])
 
-  // Research datasets load on demand (live data is already in memory).
-  useEffect(() => {
-    if (source === 'live') return
-    let cancelled = false
-    loadDatasetEdges(source, pages)
-      .then((result) => {
-        if (!cancelled) setDataset({ key: source, ...result })
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setDatasetError({ key: source, message: e instanceof Error ? e.message : 'Unable to load dataset.' })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [source, pages, retry])
-
-  const liveEdges = useMemo(() => edgesFromLive(transactions), [transactions])
-  const edges = source === 'live' ? liveEdges : dataset?.key === source ? dataset.edges : null
-  const error = source !== 'live' && datasetError?.key === source && dataset?.key !== source ? datasetError.message : null
-  const graph = useMemo(() => (edges ? buildGraph(edges) : null), [edges])
+  const rows = useMemo(() => (phone ? transactions.slice(0, PHONE_ROWS) : transactions), [phone, transactions])
+  const edges = useMemo(() => edgesFromTransactions(rows), [rows])
+  const graph = useMemo(() => buildGraph(edges), [edges])
 
   const byId = useMemo(() => new Map(graph?.nodes.map((n) => [n.id, n]) ?? []), [graph])
   const selected = selectedId ? byId.get(selectedId) ?? null : null
@@ -59,13 +41,7 @@ export default function NetworkPage({
         .slice(0, 8),
     [graph]
   )
-  const info = sources.find((s) => s.key === source)!
-
-  const chooseSource = (key: SourceKey) => {
-    setSource(key)
-    setSelectedId(null)
-    setDatasetError(null)
-  }
+  const info = sourceInfo(source)
 
   const focusNode = (id: string) => {
     setSelectedId(id)
@@ -85,35 +61,21 @@ export default function NetworkPage({
         <div className="flex flex-col gap-2">
           <h1 className="m-0 font-display text-3xl font-semibold">Entity network</h1>
           <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-fg-3">
-            {info.kind === 'live' ? <Badge tone="signal">Live</Badge> : <Badge tone="info">Research dataset</Badge>}
-            <span>{info.description}</span>
+            {source === 'live' ? <Badge tone="signal">Live</Badge> : <Badge tone="info">Research dataset</Badge>}
+            <span>{info.name} · switch source in the top bar</span>
           </p>
-        </div>
-        <div role="group" aria-label="Data source" className="flex rounded-md border border-line bg-surface-1 p-1">
-          {sources.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              aria-pressed={source === s.key}
-              onClick={() => chooseSource(s.key)}
-              className={cn(
-                'h-8 cursor-pointer rounded-sm border-0 px-3 text-sm transition-colors duration-(--duration-fast)',
-                source === s.key ? 'bg-surface-3 text-fg' : 'bg-transparent text-fg-3 hover:text-fg-2',
-                focusRing
-              )}
-            >
-              {s.label}
-            </button>
-          ))}
         </div>
       </header>
 
-      {error ? (
-        <ErrorState title="Dataset unavailable" message={error} onRetry={() => { setDatasetError(null); setRetry((n) => n + 1) }} />
-      ) : !graph ? (
-        <Card><div role="status"><span className="sr-only">Loading network</span><Skeleton height={480} /></div></Card>
-      ) : graph.nodes.length === 0 ? (
-        <EmptyState title="No connections to draw" description="This source has no transactions with both an account and a counterparty yet." />
+      {graph.nodes.length === 0 ? (
+        <EmptyState
+          title="No connections to draw"
+          description={
+            source === 'creditcard'
+              ? 'The Credit Card dataset is anonymised: it has no account or merchant to connect. Choose PaySim or BankSim in the top bar.'
+              : 'This source has no transactions with both an account and a counterparty yet.'
+          }
+        />
       ) : (
         <>
           <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -131,9 +93,9 @@ export default function NetworkPage({
               </div>
             ))}
           </dl>
-          {dataset && source !== 'live' && (
+          {phone && transactions.length > PHONE_ROWS && (
             <p className="m-0 -mt-3 text-xs text-fg-3">
-              Showing the first {dataset.edges.length.toLocaleString('en-IN')} of {dataset.totalRows.toLocaleString('en-IN')} rows{isPhone() ? ' (reduced on phones)' : ''}.
+              Simplified for phones: first {PHONE_ROWS} of {transactions.length.toLocaleString('en-IN')} loaded rows.
             </p>
           )}
 
@@ -185,6 +147,7 @@ export default function NetworkPage({
                   onClose={() => setSelectedId(null)}
                   onFocus={focusNode}
                   onOpenTransaction={onSelectTransaction}
+                  currency={transactions[0]?.currency}
                 />
               ) : (
                 <Card title="Suspicious clusters" subtitle="Connected groups containing flagged or fraud payments">
@@ -236,7 +199,9 @@ function NodeDetails({
   onClose,
   onFocus,
   onOpenTransaction,
+  currency,
 }: {
+  currency?: string
   node: GraphNode
   edges: EdgeInput[]
   neighbors: GraphNode[]
@@ -259,7 +224,7 @@ function NodeDetails({
         <dl className="m-0 grid grid-cols-3 gap-2 text-center">
           <div><dt className="text-xs text-fg-3">Payments</dt><dd className="m-0 font-mono text-lg text-fg">{node.txCount}</dd></div>
           <div><dt className="text-xs text-fg-3">Flagged</dt><dd className={cn('m-0 font-mono text-lg', node.flaggedCount ? 'text-risk-critical' : 'text-fg')}>{node.flaggedCount}</dd></div>
-          <div><dt className="text-xs text-fg-3">Volume</dt><dd className="m-0 font-mono text-lg text-fg">{inr(node.volume, true)}</dd></div>
+          <div><dt className="text-xs text-fg-3">Volume</dt><dd className="m-0 font-mono text-lg text-fg">{formatAmount(node.volume, currency, true)}</dd></div>
         </dl>
 
         <div>
@@ -284,7 +249,7 @@ function NodeDetails({
                 <li key={t.id}>
                   <button type="button" onClick={() => onOpenTransaction(t)} className={cn('flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border-0 bg-transparent p-1.5 text-left hover:bg-surface-2', focusRing)}>
                     <span className="min-w-0 truncate font-mono text-xs text-signal">{t.id}</span>
-                    <span className="font-mono text-xs text-fg">{inr(t.amount)}</span>
+                    <span className="font-mono text-xs text-fg">{formatAmount(t.amount, t.currency)}</span>
                   </button>
                 </li>
               ))}

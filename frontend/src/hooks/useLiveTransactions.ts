@@ -51,6 +51,8 @@ function toTransaction(item: ApiTransaction): Transaction {
     reasons: Array.isArray(item.risk_reasons) ? item.risk_reasons : [],
     currency: item.currency ?? 'INR',
     account: item.user_id ? String(item.user_id) : undefined,
+    source: 'live',
+    sourceLabel: 'NIORYX database',
   }
 }
 

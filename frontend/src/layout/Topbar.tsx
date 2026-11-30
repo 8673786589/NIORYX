@@ -1,6 +1,7 @@
-import { Activity, AlertTriangle, Bell, Clock3, LogIn, LogOut, Search, ShieldCheck } from 'lucide-react'
+import { Activity, AlertTriangle, Bell, Check, ChevronDown, Clock3, Database, HelpCircle, LogIn, LogOut, Search, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NMark } from '../components/brand/NMark'
+import { dataSources, sourceInfo, type DataSourceKey } from '../features/data/dataSources'
 import { Button, DemoDataBadge, cn, focusRing } from '../ui'
 import { Popover } from './Popover'
 
@@ -8,15 +9,20 @@ export type LiveStatus = {
   loading: boolean
   error: boolean
   count: number
+  /** Which source the numbers come from. */
+  source: DataSourceKey
 }
 
 /** Small chip that tells the truth about the data connection. */
 function LiveStatusChip({ status }: { status: LiveStatus }) {
+  const name = sourceInfo(status.source).label
   const { label, dot, text } = status.loading
     ? { label: 'Syncing', dot: 'bg-risk-medium', text: 'text-risk-medium' }
     : status.error
       ? { label: 'Offline', dot: 'bg-danger', text: 'text-danger' }
-      : { label: `Live · ${status.count}`, dot: 'bg-signal shadow-glow-signal', text: 'text-signal' }
+      : status.source === 'live'
+        ? { label: `Live · ${status.count}`, dot: 'bg-signal shadow-glow-signal', text: 'text-signal' }
+        : { label: `${name} · ${status.count}`, dot: 'bg-info', text: 'text-info' }
 
   return (
     <span
@@ -28,7 +34,7 @@ function LiveStatusChip({ status }: { status: LiveStatus }) {
     >
       <span aria-hidden="true" className={cn('size-1.5 rounded-full', dot, status.loading && 'animate-pulse')} />
       {label}
-      <span className="sr-only">{status.error ? 'Transaction feed unavailable' : 'transaction records loaded'}</span>
+      <span className="sr-only">{status.error ? 'Data source unavailable' : 'transaction records loaded'}</span>
     </span>
   )
 }
@@ -62,6 +68,8 @@ export function Topbar({
   onSignIn,
   onSignOut,
   liveStatus,
+  onSourceChange,
+  onHelp,
 }: {
   page: string
   onSearch: () => void
@@ -69,6 +77,8 @@ export function Topbar({
   onSignIn: () => void
   onSignOut: () => void
   liveStatus: LiveStatus
+  onSourceChange: (key: DataSourceKey) => void
+  onHelp: () => void
 }) {
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-ink/85 px-4 backdrop-blur-md md:px-6">
@@ -101,8 +111,67 @@ export function Topbar({
           <kbd className="ml-auto hidden rounded-sm border border-line px-1.5 font-mono text-xs text-fg-3 lg:inline">Ctrl K</kbd>
         </button>
 
+        {/* Data source: what every module shows. */}
+        <Popover
+          label={`Data source: ${sourceInfo(liveStatus.source).label}. Change data source`}
+          trigger={
+            <>
+              <Database size={16} aria-hidden="true" />
+              <span className="hidden text-sm md:inline">{sourceInfo(liveStatus.source).label}</span>
+              <ChevronDown size={14} aria-hidden="true" className="hidden md:block" />
+            </>
+          }
+        >
+          {(close) => (
+            <>
+              <p className="m-0 mb-1 font-display text-md font-medium">Data source</p>
+              <p className="m-0 mb-3 text-xs text-fg-3">Every module shows the source you pick here.</p>
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {dataSources.map((s) => {
+                  const active = s.key === liveStatus.source
+                  return (
+                    <li key={s.key}>
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          onSourceChange(s.key)
+                          close()
+                        }}
+                        className={cn(
+                          'flex w-full cursor-pointer items-start gap-3 rounded-md border-0 p-2 text-left',
+                          active ? 'bg-surface-3' : 'bg-transparent hover:bg-surface-3/60',
+                          focusRing
+                        )}
+                      >
+                        <span aria-hidden="true" className="mt-0.5 w-4 text-signal">{active && <Check size={16} />}</span>
+                        <span className="min-w-0">
+                          <span className="block text-sm text-fg">{s.label}</span>
+                          <span className="block text-xs text-fg-3">{s.description}</span>
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+        </Popover>
+
         <LiveStatusChip status={liveStatus} />
         <Clock />
+
+        <button
+          type="button"
+          onClick={onHelp}
+          aria-label="Keyboard shortcuts (?)"
+          className={cn(
+            'hidden h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-line bg-transparent text-fg-3 hover:bg-surface-2 hover:text-fg md:inline-flex',
+            focusRing
+          )}
+        >
+          <HelpCircle size={17} aria-hidden="true" />
+        </button>
 
         <Popover
           label="Notifications"

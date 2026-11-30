@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import type { DataSourceKey } from '../features/data/dataSources'
 import { Drawer } from '../ui'
 import { MobileNav } from './MobileNav'
 import { NavList, Sidebar, type NavCounts } from './Sidebar'
@@ -20,8 +21,12 @@ export function AppShell({
   onSignOut,
   onSearch,
   liveStatus,
+  onSourceChange,
+  onHelp,
   children,
 }: {
+  onSourceChange: (key: DataSourceKey) => void
+  onHelp: () => void
   activePage: string
   onNavigate: (page: string) => void
   counts: NavCounts
@@ -59,6 +64,8 @@ export function AppShell({
           onSignIn={onSignIn}
           onSignOut={onSignOut}
           liveStatus={liveStatus}
+          onSourceChange={onSourceChange}
+          onHelp={onHelp}
         />
 
         <main

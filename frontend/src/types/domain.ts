@@ -17,6 +17,10 @@ export type Transaction = {
   currency?: string
   /** Account that made the payment (API user_id). */
   account?: string
+  /** 'live' = NIORYX database; 'dataset' = built-in research dataset row. */
+  source?: 'live' | 'dataset'
+  /** Human name of the source, e.g. "PaySim research dataset". */
+  sourceLabel?: string
 }
 
 /* ---------------- TRANSACTION DETAIL DRAWER ---------------- */
