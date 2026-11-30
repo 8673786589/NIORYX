@@ -1,0 +1,129 @@
+/*
+ * NIORYX design tokens: the ONE place for colors, type, spacing,
+ * radii, shadows, glow and motion.
+ *
+ * Tailwind v4 reads the @theme block below and turns each token into
+ * both a CSS variable (var(--color-signal)) and utility classes
+ * (bg-signal, text-signal, shadow-glow-signal ...).
+ *
+ * We load Tailwind's theme + utilities only, NOT "preflight" (its CSS
+ * reset), so the existing pages keep their current look until each one
+ * is redesigned.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme {
+  /* Remove Tailwind's default palette: only NIORYX colors exist. */
+  --color-*: initial;
+
+  /* Surfaces: deep ink blues, calm and low-glare. */
+  --color-ink: #07090c;          /* page background */
+  --color-surface-1: #0c1015;    /* cards */
+  --color-surface-2: #11161d;    /* raised: inputs, table header */
+  --color-surface-3: #18202a;    /* hover, selected */
+  --color-line: rgb(148 163 184 / 0.14);        /* hairline borders */
+  --color-line-strong: rgb(148 163 184 / 0.26);
+
+  /* Text: all pass WCAG AA (4.5:1+) on ink and surface-1. */
+  --color-fg: #e6ebf2;           /* primary text   ~15:1 */
+  --color-fg-2: #a7b1bf;         /* secondary text  ~8:1 */
+  --color-fg-3: #8691a0;         /* muted labels    ~5.6:1 */
+
+  /* Brand + cyber accents (used sparingly). */
+  --color-gold: #d6b36a;         /* NIORYX brand accent */
+  --color-gold-strong: #ecd194;
+  --color-signal: #5ee6d8;       /* thin neon for live data */
+  --color-signal-dim: rgb(94 230 216 / 0.14);
+  --color-on-accent: #0b0d10;    /* text on gold/signal fills */
+
+  /* Risk scale: hue AND lightness differ, and badges always show a
+     text label, so the levels never rely on color alone. */
+  --color-risk-low: #7dd3a8;
+  --color-risk-medium: #e9c46a;
+  --color-risk-high: #f39a5b;
+  --color-risk-critical: #ff6b78;
+
+  --color-info: #79b4ff;
+  --color-danger: #ff6b78;
+
+  /* Type */
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;      /* 12 */
+  --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;   /* 13 */
+  --text-base: 0.875rem;  --text-base--line-height: 1.375rem;/* 14: app body */
+  --text-md: 1rem;        --text-md--line-height: 1.5rem;    /* 16 */
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.625rem;  /* 18 */
+  --text-xl: 1.375rem;    --text-xl--line-height: 1.875rem;  /* 22 */
+  --text-2xl: 1.75rem;    --text-2xl--line-height: 2.25rem;  /* 28 */
+  --text-3xl: 2.25rem;    --text-3xl--line-height: 2.625rem; /* 36 */
+  --text-4xl: 3rem;       --text-4xl--line-height: 3.25rem;  /* 48 */
+
+  /* Spacing: one 4px step (p-1 = 4px, p-4 = 16px ...). */
+  --spacing: 0.25rem;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  /* Elevation */
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px rgb(0 0 0 / 0.35);
+  --shadow-overlay: 0 24px 80px rgb(0 0 0 / 0.6);
+
+  /* Glow: only for key data and focus, never decoration everywhere. */
+  --shadow-glow-signal: 0 0 0 1px rgb(94 230 216 / 0.35), 0 0 24px rgb(94 230 216 / 0.18);
+  --shadow-glow-gold: 0 0 0 1px rgb(214 179 106 / 0.4), 0 0 24px rgb(214 179 106 / 0.16);
+  --shadow-glow-critical: 0 0 0 1px rgb(255 107 120 / 0.45), 0 0 24px rgb(255 107 120 / 0.2);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+
+  --animate-shimmer: nx-shimmer 1.6s linear infinite;
+  @keyframes nx-shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+
+  --animate-modal-in: nx-modal-in var(--duration-slow) var(--ease-out);
+  @keyframes nx-modal-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+
+  --animate-drawer-in: nx-drawer-in var(--duration-slow) var(--ease-out);
+  @keyframes nx-drawer-in {
+    from { transform: translateX(100%); }
+    to { transform: none; }
+  }
+
+  --animate-toast-in: nx-toast-in var(--duration-base) var(--ease-out);
+  @keyframes nx-toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+/* Respect "reduce motion" in the OS: turn animations and transitions off. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+  .nx-ds *,
+  .nx-ds *::before,
+  .nx-ds *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
