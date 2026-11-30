@@ -1,3 +1,4 @@
+﻿import GoogleSignIn from './GoogleSignIn'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Line, OrbitControls, Stars, useTexture } from '@react-three/drei'
@@ -461,7 +462,7 @@ function ObserverFigure() {
         intensity={2.2}
       />
 
-      {/* THE 3D N EMBLEM â€” ABOVE THE ENTIRE SYSTEM */}
+      {/* THE 3D N EMBLEM Ã¢â‚¬â€ ABOVE THE ENTIRE SYSTEM */}
       <group position={[0, 1.48, 0.1]} scale={0.42}>
         <mesh geometry={scene.nGeometry}>
           <meshPhysicalMaterial
@@ -647,7 +648,7 @@ function ObserverFigure() {
 }
 
 
-/* ---------------- CINEMATIC INTRO â€” NIORYX SYSTEM AWAKENING ---------------- */
+/* ---------------- CINEMATIC INTRO Ã¢â‚¬â€ NIORYX SYSTEM AWAKENING ---------------- */
 function Intro({ onEnter }: { onEnter: () => void }) {
   const reducedMotion = useReducedMotion()
   const [phase, setPhase] = useState(() => (reducedMotion ? 5 : 0))
@@ -743,10 +744,10 @@ function Intro({ onEnter }: { onEnter: () => void }) {
       <header className="nx-awakening-header">
         <div className="nx-header-brand">
           <NMark size={42} animated />
-          <span>AVYRNEX LABS <b>I </b> PROJECT 001</span>
+          <span>AVYRNEX LABS <b>IÂ </b> PROJECT 001</span>
         </div>
         <div className="nx-header-state">
-          <i /> SYSTEM ONLINE <span>Â·</span> EXPLAINABLE FRAUD INTELLIGENCE
+          <i /> SYSTEM ONLINE <span>Ã‚Â·</span> EXPLAINABLE FRAUD INTELLIGENCE
         </div>
       </header>
 
@@ -776,7 +777,7 @@ function Intro({ onEnter }: { onEnter: () => void }) {
             transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
           >
             <div className="nx-title-overline">
-              AUTONOMOUS SIGNAL ANALYSIS <span>I  NX-001</span>
+              AUTONOMOUS SIGNAL ANALYSIS <span>IÂ  NX-001</span>
             </div>
             <h1>
               NIORYX<span className="nx-title-period">.</span>
@@ -831,14 +832,14 @@ function Intro({ onEnter }: { onEnter: () => void }) {
                   }}
                 >
                   <span>INITIALIZE WORKSPACE</span>
-                  <b>←—</b>
+                  <b>â†â€”</b>
                 </motion.button>
 
                 <button
                   className="nx-vision-button"
                   onClick={() => setAbout(true)}
                 >
-                  EXPLORE THE VISION <span>ï¼‹</span>
+                  EXPLORE THE VISION <span>Ã¯Â¼â€¹</span>
                 </button>
               </motion.div>
             )}
@@ -879,20 +880,20 @@ function Intro({ onEnter }: { onEnter: () => void }) {
           </div>
 
           <div className="nx-chamber-coordinates">
-            X 00.721 <span>I </span> Y 04.118 <span>I </span> Z 01.001
+            X 00.721 <span>IÂ </span> Y 04.118 <span>IÂ </span> Z 01.001
           </div>
         </motion.div>
       </section>
 
       <footer className="nx-awakening-footer">
-        <span>NIORYX <b>I </b> 001 <b>I </b> SYSTEM AWAKENING</span>
+        <span>NIORYX <b>IÂ </b> 001 <b>IÂ </b> SYSTEM AWAKENING</span>
         <span>CREATED BY VINAY KONDA REDDY GOLUGURI</span>
         <button
           className={`nx-audio-control ${soundOn ? 'is-playing' : ''}`}
           onClick={() => void startAmbient()}
           aria-pressed={soundOn}
         >
-          <i>{soundOn ? 'I¡' : 'â–¶'}</i>
+          <i>{soundOn ? 'IÂ¡' : 'Ã¢â€“Â¶'}</i>
           {soundOn ? 'AUDIO TRANSMITTING' : 'ACTIVATE AUDIO'}
         </button>
       </footer>
@@ -1318,12 +1319,21 @@ function ActivityChart() {
 
 /* ---------------- RISK DISTRIBUTION ---------------- */
 
-function RiskRing() {
+function RiskRing({ transactions }: { transactions: Transaction[] }) {
+  const total = transactions.length
+
+  const counts = {
+    Critical: transactions.filter(t => t.risk === 'Critical').length,
+    High: transactions.filter(t => t.risk === 'High').length,
+    Medium: transactions.filter(t => t.risk === 'Medium').length,
+    Low: transactions.filter(t => t.risk === 'Low').length,
+  }
+
   const values = [
-    { label: 'Critical', value: 12, color: '#ff6868' },
-    { label: 'High', value: 28, color: '#d6b36a' },
-    { label: 'Medium', value: 35, color: '#e9d77a' },
-    { label: 'Low', value: 25, color: '#b7f34a' },
+    { label: 'Critical', value: total ? (counts.Critical / total) * 100 : 0, color: '#ff6868' },
+    { label: 'High', value: total ? (counts.High / total) * 100 : 0, color: '#d6b36a' },
+    { label: 'Medium', value: total ? (counts.Medium / total) * 100 : 0, color: '#e9d77a' },
+    { label: 'Low', value: total ? (counts.Low / total) * 100 : 0, color: '#b7f34a' },
   ]
 
   const radius = 48
@@ -1341,7 +1351,7 @@ function RiskRing() {
         <div>
           <span className="panel-eyebrow">THREAT CLASSIFICATION</span>
           <h3>Risk distribution</h3>
-          <p>Share of assessed sample activity</p>
+          <p>Share of assessed account transactions</p>
         </div>
         <button className="icon-button small-icon-button">
           <MoreHorizontal size={18} />
@@ -1379,7 +1389,10 @@ function RiskRing() {
                   strokeLinecap="butt"
                   transform="rotate(-90 60 60)"
                   initial={{ opacity: 0, strokeDasharray: `0 ${circumference}` }}
-                  animate={{ opacity: 1, strokeDasharray: `${dash} ${circumference - dash}` }}
+                  animate={{
+                    opacity: 1,
+                    strokeDasharray: `${dash} ${circumference - dash}`,
+                  }}
                   transition={{ duration: 1.1, delay: index * 0.15 }}
                 />
               )
@@ -1387,8 +1400,8 @@ function RiskRing() {
           </svg>
 
           <div className="risk-ring-center">
-            <strong>100%</strong>
-            <span>ASSESSED</span>
+            <strong>{total.toLocaleString('en-IN')}</strong>
+            <span>TRANSACTIONS</span>
           </div>
         </div>
 
@@ -1399,7 +1412,7 @@ function RiskRing() {
                 <i style={{ background: item.color }} />
                 {item.label}
               </span>
-              <strong>{item.value}%</strong>
+              <strong>{item.value.toFixed(1)}%</strong>
             </div>
           ))}
         </div>
@@ -1413,19 +1426,19 @@ function RiskRing() {
 const signals = [
   {
     title: 'Velocity spike detected',
-    description: 'Singapore Â· 4 min ago',
+    description: 'Singapore Ã‚Â· 4 min ago',
     risk: 'critical',
     icon: AlertTriangle,
   },
   {
     title: 'Identity pattern mismatch',
-    description: 'Frankfurt Â· 12 min ago',
+    description: 'Frankfurt Ã‚Â· 12 min ago',
     risk: 'high',
     icon: Fingerprint,
   },
   {
     title: 'Unusual geographic movement',
-    description: 'Dubai Â· 21 min ago',
+    description: 'Dubai Ã‚Â· 21 min ago',
     risk: 'medium',
     icon: MapPin,
   },
@@ -1724,7 +1737,7 @@ function TransactionTable({
       </div>
 
       <div className="table-footer">
-        <span>DEMONSTRATION DATA Â· NOT CONNECTED TO LIVE FINANCIAL SYSTEMS</span>
+        <span>DEMONSTRATION DATA Ã‚Â· NOT CONNECTED TO LIVE FINANCIAL SYSTEMS</span>
         <span>Showing {filtered.length} of {transactions.length}</span>
       </div>
     </motion.section>
@@ -2348,9 +2361,9 @@ const workspaceDetails: Record<string, {
       { label: 'Network nodes', value: '8,492' },
     ],
     insights: [
-      { title: 'Transaction velocity anomaly', description: 'Illustrative signal Â· Singapore', severity: 'critical' },
-      { title: 'Cross-border movement', description: 'Illustrative signal Â· Frankfurt', severity: 'high' },
-      { title: 'Unusual payment sequence', description: 'Illustrative signal Â· Dubai', severity: 'medium' },
+      { title: 'Transaction velocity anomaly', description: 'Illustrative signal Ã‚Â· Singapore', severity: 'critical' },
+      { title: 'Cross-border movement', description: 'Illustrative signal Ã‚Â· Frankfurt', severity: 'high' },
+      { title: 'Unusual payment sequence', description: 'Illustrative signal Ã‚Â· Dubai', severity: 'medium' },
     ],
     component: WorkspaceVisualMarker,
   },
@@ -2561,7 +2574,7 @@ function IntelligenceWorkspace({
             <div>
               <span className="panel-eyebrow">INTERACTIVE 3D ENVIRONMENT</span>
               <h3>{page} visualisation</h3>
-              <p>Conceptual visual model Â· Demonstration only</p>
+              <p>Conceptual visual model Ã‚Â· Demonstration only</p>
             </div>
 
             <button
@@ -2576,7 +2589,7 @@ function IntelligenceWorkspace({
           <div className={`intelligence-canvas intelligence-visual intelligence-visual-${page.toLowerCase().replaceAll(' ', '-')}`}>
             <div className="visual-hud-top">
               <span><i /> CONCEPTUAL SIGNAL MAP</span>
-              <span>DEMONSTRATION DATA Â· NOT LIVE</span>
+              <span>DEMONSTRATION DATA Ã‚Â· NOT LIVE</span>
             </div>
             <div className="signal-orbit orbit-one" />
             <div className="signal-orbit orbit-two" />
@@ -2618,7 +2631,7 @@ function IntelligenceWorkspace({
 
           <div className="scene-controls">
             <span><Icon size={14} /> {detail.status}</span>
-            <span>Animated 2D intelligence visual Â· No 3D scene</span>
+            <span>Animated 2D intelligence visual Ã‚Â· No 3D scene</span>
           </div>
         </section>
 
@@ -2705,7 +2718,7 @@ function IntelligenceWorkspace({
                 </div>
                 <div className="detail-row">
                   <span>Sample entities</span>
-                  <strong>Accounts Â· Merchants Â· Devices</strong>
+                  <strong>Accounts Ã‚Â· Merchants Ã‚Â· Devices</strong>
                 </div>
                 <div className="detail-row">
                   <span>Relationship data</span>
@@ -2776,7 +2789,7 @@ function GlobalActivityPanel() {
           <GlobeScene />
           <div className="globe-overlay-label">
             <span><i /> GLOBAL NETWORK / SIMULATED</span>
-            <span><MapPin size={12} /> 17.3850Â° N Â· 78.4867Â° E</span>
+            <span><MapPin size={12} /> 17.3850Ã‚Â° N Ã‚Â· 78.4867Ã‚Â° E</span>
           </div>
           <div className="globe-holo-card holo-card-a"><small>GLOBAL ROUTES</small><b>08,492</b><i>+12.8%</i></div>
           <div className="globe-holo-card holo-card-b"><small>NETWORK SIGNAL</small><b>ACTIVE</b><i>SIMULATED</i></div>
@@ -3026,7 +3039,7 @@ function OverviewDashboard({
 
       <div className="dashboard-secondary-grid">
         <ActivityChart />
-        <RiskRing />
+        <RiskRing transactions={transactions} />
       </div>
 
       <TransactionTable
@@ -3042,7 +3055,7 @@ function OverviewDashboard({
       >
         <span>NIORYX INTELLIGENCE PLATFORM</span>
         <span>INSPIRED BY TIMELESS VALUES. ENGINEERED FOR THE FUTURE.</span>
-        <span>CREATED BY VINAY KONDA REDDY Ã‚Â· AVYRNEX LABS</span>
+        <span>CREATED BY VINAY KONDA REDDY Ãƒâ€šÃ‚Â· AVYRNEX LABS</span>
       </motion.div>
     </motion.div>
   )
@@ -3319,13 +3332,15 @@ function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
           </button>
         </form>
 
+        {mode === 'login' && <GoogleSignIn onLogin={onLogin} />}
+
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 20, textAlign: 'center' }}>
           {mode === 'login' && <>
             <button type="button" onClick={() => switchMode('forgot')} style={authLinkStyle}>FORGOT PASSWORD?</button>
             <button type="button" onClick={() => switchMode('resend')} style={authLinkStyle}>RESEND EMAIL VERIFICATION</button>
             <button type="button" onClick={() => switchMode('register')} style={authLinkStyle}>CREATE AN ACCOUNT</button>
           </>}
-          {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} style={authLinkStyle}>← BACK TO SIGN IN</button>}
+          {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} style={authLinkStyle}>â†Â BACK TO SIGN IN</button>}
         </div>
 
         <p style={{ color: '#777d7e', fontSize: 10, textAlign: 'center', margin: '24px 0 0', letterSpacing: '1px' }}>
@@ -3705,7 +3720,7 @@ export default function App() {
           amount: Number(item.amount),
           location: String(item.location),
           time: Number.isNaN(date.getTime())
-            ? 'â€”'
+            ? 'Ã¢â‚¬â€'
             : date.toLocaleString(),
           risk,
           score,
@@ -3889,4 +3904,7 @@ export default function App() {
     </div>
   )
 }
+
+
+
 

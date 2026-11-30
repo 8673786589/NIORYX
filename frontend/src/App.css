@@ -4991,3 +4991,105 @@ button:not(.nx-audio-control):not(.nx-enter-button):not(.nx-vision-button):activ
     flex-wrap: wrap;
   }
 }
+
+.dataset-3d-panel {
+  overflow: hidden;
+}
+
+.dataset-axis-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.dataset-axis-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.dataset-axis-controls select {
+  min-width: 150px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, rgba(255,255,255,0.12));
+  background: var(--panel-background, rgba(20,20,20,0.8));
+  color: inherit;
+}
+
+.dataset-3d-canvas {
+  height: 440px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border-color, rgba(255,255,255,0.1));
+}
+
+.dataset-3d-legend {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.dataset-analysis-note {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: rgba(100, 150, 255, 0.07);
+  border: 1px solid rgba(100, 150, 255, 0.15);
+}
+
+.dataset-upload-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.dataset-error,
+.dataset-notice {
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+
+.dataset-error {
+  color: #ff7070;
+}
+
+.dataset-notice {
+  color: #75d99a;
+}
+/* Dataset Intelligence - Refresh Button */
+.dataset-refresh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid rgba(91, 145, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(35, 75, 135, 0.25);
+  color: #dbeafe;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.dataset-refresh-button:hover {
+  background: rgba(35, 75, 135, 0.45);
+  border-color: rgba(91, 145, 255, 0.65);
+}
+
+.dataset-refresh-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

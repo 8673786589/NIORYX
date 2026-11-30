@@ -1,8 +1,8 @@
-
-from typing import Literal
+﻿from typing import Literal
 import math
 import os
 import logging
+
 from database.feature_initialization import initialize_feature_tables
 from app.application_router import application_router
 
@@ -19,6 +19,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, FileResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
@@ -34,6 +35,7 @@ from services.transaction_service import create_transaction
 from core.logging_config import configure_logging
 from core.request_middleware import RequestTracingMiddleware
 from auth.routes import router as auth_router
+from auth.google_routes import router as google_auth_router
 from auth.dependencies import get_current_user
 
 
@@ -53,8 +55,27 @@ app = FastAPI(
     version=os.getenv("PROJECT_VERSION", "1.0.0")
 )
 
+# --------------------------------------------------
+# MIDDLEWARE
+# --------------------------------------------------
+
 app.add_middleware(RequestTracingMiddleware)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(auth_router)
+app.include_router(google_auth_router)
+
+
 @app.on_event("startup")
 def initialize_nioryx_database():
     initialize_feature_tables()
@@ -464,5 +485,6 @@ app.include_router(api_v1_router)
 
 # Register all NIORYX feature APIs.
 app.include_router(application_router)
+
 # Serve the built NIORYX frontend after all API routes.
 app.mount("/", StaticFiles(directory="frontend/dist", html=True), name="frontend")

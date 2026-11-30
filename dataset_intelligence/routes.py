@@ -1,12 +1,11 @@
-
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from dataset_intelligence.access_routes import router as access_router
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from auth.dependencies import get_current_user
+from dataset_intelligence.builtin_datasets import list_builtin_datasets
 from dataset_intelligence.paysim_adapter import process_paysim
 from dataset_intelligence.registry import (
     read_registry,
@@ -14,6 +13,7 @@ from dataset_intelligence.registry import (
     get_dataset,
 )
 from dataset_intelligence.storage import list_stored_datasets
+from dataset_intelligence.access_routes import router as access_router
 from dataset_intelligence.upload_routes import router as upload_router
 
 
@@ -48,7 +48,7 @@ def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def get_user_identifier(user) -> str:
+def get_user_identifier(user):
     if isinstance(user, dict):
         identifier = (
             user.get("id")
@@ -73,35 +73,54 @@ def get_user_identifier(user) -> str:
     return str(identifier)
 
 
+# --------------------------------------------------
+# DATASET LIBRARY
+# --------------------------------------------------
+
 @router.get("")
 def list_datasets(user=Depends(get_current_user)):
-    """List built-in datasets and datasets owned by the current user."""
-
     owner_id = get_user_identifier(user)
 
-    registry_datasets = read_registry()
+    registry = read_registry()
 
-    # Built-in datasets remain visible to authenticated users.
-    built_in_datasets = [
-        entry
-        for entry in registry_datasets
-        if entry.get("dataset_id") == "paysim"
-    ]
+    builtin_datasets = list_builtin_datasets()
 
-    # User-uploaded datasets are visible only to their owners.
-    stored_datasets = [
-        entry
-        for entry in list_stored_datasets()
-        if entry.get("owner_id") == owner_id
-    ]
-
-    datasets = built_in_datasets + stored_datasets
-
-    return {
-        "success": True,
-        "datasets": datasets,
+    registered_datasets = {
+        dataset.get("dataset_id"): dataset
+        for dataset in registry
+        if dataset.get("dataset_id")
     }
 
+    # Merge registered processing information with built-ins.
+    for dataset in builtin_datasets:
+        registered = registered_datasets.get(
+            dataset["dataset_id"]
+        )
+
+        if registered:
+            dataset.update(registered)
+
+        dataset["source"] = "builtin"
+
+    # Preserve private, user-uploaded datasets.
+    stored_datasets = list_stored_datasets()
+
+    owned_datasets = [
+        dataset
+        for dataset in stored_datasets
+        if dataset.get("owner_id") == owner_id
+    ]
+
+    # Built-in datasets appear first, followed by user uploads.
+    return {
+        "success": True,
+        "datasets": builtin_datasets + owned_datasets,
+    }
+
+
+# --------------------------------------------------
+# PAYSIM STATUS
+# --------------------------------------------------
 
 @router.get("/paysim/status")
 def paysim_status():
@@ -120,6 +139,10 @@ def paysim_status():
     }
 
 
+# --------------------------------------------------
+# PAYSIM IMPORT
+# --------------------------------------------------
+
 @router.post("/paysim/import")
 def import_paysim():
     existing = get_dataset("paysim")
@@ -133,16 +156,13 @@ def import_paysim():
     if not PAYSIM_SOURCE.exists():
         raise HTTPException(
             status_code=404,
-            detail=(
-                "PaySim source file is not available "
-                "on this server."
-            ),
+            detail="PaySim source file is not available on this server.",
         )
 
     entry = {
         "dataset_id": "paysim",
         "name": "PaySim",
-        "source": "Public synthetic mobile-money dataset",
+        "source": "builtin",
         "status": "processing",
         "started_at": utc_now(),
         "updated_at": utc_now(),
@@ -198,6 +218,10 @@ def import_paysim():
             detail="PaySim dataset import failed.",
         ) from exc
 
+
+# --------------------------------------------------
+# DATASET ROUTES
+# --------------------------------------------------
 
 router.include_router(upload_router)
 router.include_router(access_router)
