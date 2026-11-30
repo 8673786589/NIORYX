@@ -34,6 +34,10 @@ type RecordsResponse = Partial<
   transactions?: Row[]
   pages?: number
   total_records?: number
+  /** True when this server only holds a bundled sample of the dataset. */
+  sample?: boolean
+  /** Rows in the full dataset (may exceed what this server can page through). */
+  dataset_total?: number
 }
 
 /**
@@ -337,6 +341,7 @@ export default function DatasetIntelligence() {
     activeDataset?.row_count ??
     activeDataset?.rows ??
     activeDataset?.record_count ??
+    activeRecords?.dataset_total ??
     activeRecords?.total ??
     activeRecords?.total_records ??
     rows.length
@@ -456,6 +461,12 @@ export default function DatasetIntelligence() {
           </form>
         }
       >
+        {activeRecords?.sample && (
+          <p className="m-0 mb-3 rounded-md border border-info/30 bg-info/5 px-3 py-2 text-xs text-fg-2">
+            This server holds a {Number(activeRecords.total ?? 0).toLocaleString('en-IN')}-row sample of the{' '}
+            {Number(activeRecords.dataset_total ?? 0).toLocaleString('en-IN')}-row dataset. Totals on Overview use the full file.
+          </p>
+        )}
         {loading && <SkeletonText lines={4} label="Loading records" />}
         {!loading && (
           <div className="overflow-x-auto rounded-lg border border-line">

@@ -25,6 +25,9 @@ logs/
 Thumbs.db
 
 # NIORYX local datasets and analytical artifacts
-/data/
+/data/*
+# ...except the small committed copies the hosted site needs
+# (built by scripts/build_bundled_data.py).
+!/data/bundled/
 /datasets/
 /analytics_storage/

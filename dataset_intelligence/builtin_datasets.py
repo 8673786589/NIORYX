@@ -1,4 +1,6 @@
-﻿from pathlib import Path
+﻿import json
+from pathlib import Path
+
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -39,15 +41,44 @@ BUILTIN_DATASETS = {
 }
 
 
+# Small committed copies (see scripts/build_bundled_data.py). Used when the
+# full CSVs are not on this server, e.g. on free hosting.
+BUNDLED_DIR = PROJECT_ROOT / "data" / "bundled"
+
+
 def get_builtin_dataset(dataset_id: str):
     return BUILTIN_DATASETS.get(dataset_id)
+
+
+def _resolve(dataset):
+    """(path, is_sample): the full CSV if present, else the bundled sample."""
+    if dataset["file"].is_file():
+        return dataset["file"], False
+    sample = BUNDLED_DIR / f"{dataset['dataset_id']}_sample.csv"
+    if sample.is_file():
+        return sample, True
+    return dataset["file"], False
+
+
+def is_sample(dataset_id: str) -> bool:
+    dataset = get_builtin_dataset(dataset_id)
+    return dataset is not None and _resolve(dataset)[1]
+
+
+def full_row_count(dataset_id: str):
+    """Rows in the FULL dataset, from the bundled meta file (None if unknown)."""
+    meta = BUNDLED_DIR / f"{dataset_id}_meta.json"
+    try:
+        return int(json.loads(meta.read_text(encoding="utf-8"))["rows"])
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def list_builtin_datasets():
     datasets = []
 
     for dataset in BUILTIN_DATASETS.values():
-        file_path = dataset["file"]
+        file_path, sample = _resolve(dataset)
         exists = file_path.is_file()
 
         record = {
@@ -58,6 +89,8 @@ def list_builtin_datasets():
 
         record["status"] = "available" if exists else "missing"
         record["available"] = exists
+        record["sample"] = sample
+        record["full_rows"] = full_row_count(dataset["dataset_id"])
         record["file_size_bytes"] = (
             file_path.stat().st_size if exists else 0
         )
@@ -86,7 +119,7 @@ def get_builtin_file(dataset_id: str):
     if dataset is None:
         return None
 
-    file_path = dataset["file"]
+    file_path, _ = _resolve(dataset)
 
     if not file_path.is_file():
         return None
@@ -119,6 +152,8 @@ def get_builtin_details(dataset_id: str):
             "columns": columns,
             "column_count": len(columns),
             "file_size_bytes": file_path.stat().st_size,
+            "sample": is_sample(dataset_id),
+            "full_rows": full_row_count(dataset_id),
         }.items()
         if key != "file"
     }

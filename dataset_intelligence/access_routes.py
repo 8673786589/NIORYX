@@ -14,8 +14,10 @@ from dataset_intelligence.storage import (
     load_metadata,
 )
 from dataset_intelligence.builtin_datasets import (
+    full_row_count,
     get_builtin_details,
     get_builtin_file,
+    is_sample,
 )
 
 # Built-in datasets are public (read-only). Uploaded datasets are
@@ -202,16 +204,23 @@ def dataset_transactions(
                 detail="Unable to read built-in dataset transactions.",
             )
 
+        sample = is_sample(dataset_id)
+
         return {
             "success": True,
             "dataset_id": dataset_id,
             "dataset_name": dataset_id,
             "page": page,
             "page_size": page_size,
+            # Rows that can be paged through on THIS server.
             "total": total_matches,
             "total_pages": (
                 (total_matches + page_size - 1) // page_size
             ),
+            # sample=True: only a bundled sample is on this server;
+            # dataset_total is the size of the full dataset.
+            "sample": sample,
+            "dataset_total": (full_row_count(dataset_id) if sample else None) or total_matches,
             "transactions": matching_rows,
         }
 

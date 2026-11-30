@@ -105,8 +105,11 @@ def test_send_email_fails_when_provider_returns_no_id(
 
 
 def test_send_email_handles_provider_failure(
-    email_environment
+    email_environment,
+    monkeypatch,
 ):
+    # Outside development there is no log fallback: failures must raise.
+    monkeypatch.setenv("ENVIRONMENT", "production")
     with patch(
         "services.email_service.resend.Emails.send",
         side_effect=RuntimeError("Simulated provider failure")

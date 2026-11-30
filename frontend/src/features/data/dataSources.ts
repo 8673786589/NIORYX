@@ -131,5 +131,7 @@ export async function loadDataset(key: Exclude<DataSourceKey, 'live'>) {
   const transactions = results.flatMap((r, page) =>
     (r.transactions as Row[]).map((row, i) => convert(row, page * PAGE_SIZE + i + 1))
   )
-  return { transactions, total: results[0]?.total ?? transactions.length }
+  // dataset_total: full dataset size, even when the server only holds a sample.
+  const first = results[0] as { total?: number; dataset_total?: number } | undefined
+  return { transactions, total: first?.dataset_total ?? first?.total ?? transactions.length }
 }

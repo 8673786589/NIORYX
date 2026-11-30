@@ -254,9 +254,10 @@ class TestTransactionAPI(unittest.TestCase):
         self.assertEqual(data["total_pages"], 0)
         self.assertIsInstance(data["transactions"], list)
 
-    def test_unauthenticated_transaction_listing_is_rejected(self):
+    def test_unauthenticated_transaction_listing_is_public(self):
+        # Design decision: transaction data is public and read-only.
         response = self.client.get("/transactions")
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.status_code, 200)
 
     def test_pagination_returns_requested_number_of_transactions(self):
         account = self.create_account()
@@ -467,9 +468,10 @@ class TestTransactionAPI(unittest.TestCase):
     # API V1 SECURITY TESTS
     # --------------------------------------------------
 
-    def test_v1_unauthenticated_listing_is_rejected(self):
+    def test_v1_unauthenticated_listing_is_public(self):
+        # Public read-only listing; creating transactions still needs login.
         response = self.client.get("/api/v1/transactions")
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.status_code, 200)
 
     def test_v1_unauthenticated_creation_is_rejected(self):
         response = self.client.post(

@@ -152,9 +152,17 @@ def _compute():
     }
 
 
+BUNDLED = PROJECT_ROOT / "data" / "bundled" / "paysim_summary.json"
+
+
 def get_summary():
     if not SOURCE.exists():
-        return None
+        # Hosted without the 470 MB CSV: use the committed copy, which was
+        # computed from the full file (scripts/build_bundled_data.py).
+        try:
+            return json.loads(BUNDLED.read_text(encoding="utf-8"))["summary"]
+        except (OSError, ValueError, KeyError):
+            return None
     fp = _fingerprint()
     with _lock:
         if CACHE.exists():
