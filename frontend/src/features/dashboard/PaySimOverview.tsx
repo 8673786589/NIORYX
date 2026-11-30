@@ -1,6 +1,4 @@
-import { motion } from 'framer-motion'
 import { Activity, Coins, ScanSearch, ShieldAlert, Sparkles } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { compact, usePaySimSummary } from '../data/paysimSummary'
 import type { Transaction } from '../../types/domain'
 import { Badge, Card, ErrorState, Skeleton } from '../../ui'
@@ -12,20 +10,6 @@ import { RecentTransactions } from './RecentTransactions'
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-IN')
 const pct = (part: number, whole: number, digits = 1) => (whole ? `${((part / whole) * 100).toFixed(digits)}%` : '0%')
-
-/** Sections rise in one after another (instant with reduced motion). */
-function Reveal({ i, children, className }: { i: number; children: ReactNode; className?: string }) {
-  return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.55, delay: 0.06 * i, ease: [0.16, 1, 0.3, 1] }}
-    >
-      {children}
-    </motion.div>
-  )
-}
 
 /**
  * Overview for the PaySim source, built from ALL 6,362,620 rows
@@ -65,7 +49,7 @@ export function PaySimOverview({
       ) : (
         <>
           {/* The headline finding, straight from the data. */}
-          <Reveal i={0}>
+          <div>
             <Card glow="critical" className="relative overflow-hidden">
               <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-risk-critical/10 blur-3xl" />
               <div className="relative flex flex-wrap items-center gap-6">
@@ -87,9 +71,9 @@ export function PaySimOverview({
                 </div>
               </div>
             </Card>
-          </Reveal>
+          </div>
 
-          <Reveal i={1}>
+          <div>
             <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <KpiCard label="Transactions" value={s.rows} format={fmt} detail="Every row of the PaySim file" icon={Activity} glow="signal" />
               <KpiCard
@@ -115,35 +99,35 @@ export function PaySimOverview({
                 icon={ScanSearch}
               />
             </section>
-          </Reveal>
+          </div>
 
-          <Reveal i={2}>
+          <div>
             <PaySimPulse steps={s.by_step} />
-          </Reveal>
+          </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Reveal i={3} className="min-w-0">
+            <div className="min-w-0">
               <FraudBreakdown
                 title="Fraud by payment type"
                 subtitle="Fraud only ever appears in TRANSFER and CASH_OUT"
                 rows={s.by_type.map((t) => ({ key: t.type, count: t.count, flagged: t.fraud, rate: t.count ? t.fraud / t.count : 0 }))}
               />
-            </Reveal>
-            <Reveal i={4} className="min-w-0">
+            </div>
+            <div className="min-w-0">
               <FraudBreakdown
                 title="Fraud by amount"
                 subtitle="The bigger the transfer, the likelier it is fraud"
                 rows={s.amount_bands.map((b) => ({ key: b.band, count: b.count, flagged: b.fraud, rate: b.count ? b.fraud / b.count : 0 }))}
               />
-            </Reveal>
+            </div>
           </div>
 
-          <Reveal i={5}>
+          <div>
             <PaySimHours hours={s.by_hour} />
-          </Reveal>
+          </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Reveal i={6} className="min-w-0 lg:col-span-2">
+            <div className="min-w-0 lg:col-span-2">
               <RecentTransactions
                 title="Final hours of the dataset"
                 subtitle={`Last rows in the file (from hour ${Math.min(...s.latestRows.map((t) => Number(t.time.match(/\d+/)?.[0] ?? 0)))}). Honest traffic has stopped; fraud has not.`}
@@ -152,8 +136,8 @@ export function PaySimOverview({
                 onSelect={onSelectTransaction}
                 onViewAll={() => onNavigate('Transactions')}
               />
-            </Reveal>
-            <Reveal i={7} className="min-w-0">
+            </div>
+            <div className="min-w-0">
               <AlertFeed
                 title="Largest fraud cases"
                 subtitle="Biggest labelled-fraud transfers in the whole file"
@@ -163,7 +147,7 @@ export function PaySimOverview({
                 onSelect={onSelectTransaction}
                 onViewAll={() => onNavigate('Risk monitoring')}
               />
-            </Reveal>
+            </div>
           </div>
         </>
       )}

@@ -122,12 +122,31 @@
   }
 }
 
+/* Page entrance: every section of a page rises in, slightly staggered.
+   Applied once by App to the page wrapper, so all pages move the same way. */
+@keyframes nx-rise {
+  from { opacity: 0; transform: translateY(14px); }
+}
+.nx-stagger > * > * {
+  animation: nx-rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.nx-stagger > * > :nth-child(2) { animation-delay: 50ms; }
+.nx-stagger > * > :nth-child(3) { animation-delay: 100ms; }
+.nx-stagger > * > :nth-child(4) { animation-delay: 150ms; }
+.nx-stagger > * > :nth-child(5) { animation-delay: 200ms; }
+.nx-stagger > * > :nth-child(6) { animation-delay: 250ms; }
+.nx-stagger > * > :nth-child(7) { animation-delay: 300ms; }
+.nx-stagger > * > :nth-child(n + 8) { animation-delay: 350ms; }
+
 /* Respect "reduce motion" in the OS: turn animations and transitions off. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-fast: 0ms;
     --duration-base: 0ms;
     --duration-slow: 0ms;
+  }
+  .nx-stagger > * > * {
+    animation: none;
   }
   .nx-ds *,
   .nx-ds *::before,

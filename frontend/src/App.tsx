@@ -17,17 +17,26 @@ import { useLiveTransactions } from './hooks/useLiveTransactions'
 import { AppShell } from './layout/AppShell'
 import { navItems } from './layout/navItems'
 import { pageTransition } from './lib/motion'
-import { EvidencePage, InvestigationsPage, ReportsPage } from './pages/AccountPages'
-import { AiIntelligencePage, FraudIntelligencePage, GlobalActivityPage, RiskMonitoringPage } from './pages/ModulePages'
 import { OverviewDashboard } from './pages/OverviewDashboard'
 import { SignIn } from './pages/SignInPage'
-import { TransactionsPage } from './pages/TransactionsPage'
 import type { FraudScreenResult, Transaction } from './types/domain'
 import { Button, Skeleton } from './ui'
 
 // Heavy pages (graph library / three.js): downloaded only when opened.
 const NetworkPage = lazy(() => import('./pages/NetworkPage'))
 const DatasetIntelligence = lazy(() => import('./pages/DatasetIntelligence'))
+
+// Other pages: also loaded on first visit, so the first screen (intro +
+// Overview) downloads less. Each file becomes its own small chunk.
+// (lazy() needs a default export, so each named export is mapped to one.)
+const TransactionsPage = lazy(() => import('./pages/TransactionsPage').then((m) => ({ default: m.TransactionsPage })))
+const InvestigationsPage = lazy(() => import('./pages/AccountPages').then((m) => ({ default: m.InvestigationsPage })))
+const EvidencePage = lazy(() => import('./pages/AccountPages').then((m) => ({ default: m.EvidencePage })))
+const ReportsPage = lazy(() => import('./pages/AccountPages').then((m) => ({ default: m.ReportsPage })))
+const RiskMonitoringPage = lazy(() => import('./pages/ModulePages').then((m) => ({ default: m.RiskMonitoringPage })))
+const FraudIntelligencePage = lazy(() => import('./pages/ModulePages').then((m) => ({ default: m.FraudIntelligencePage })))
+const GlobalActivityPage = lazy(() => import('./pages/ModulePages').then((m) => ({ default: m.GlobalActivityPage })))
+const AiIntelligencePage = lazy(() => import('./pages/ModulePages').then((m) => ({ default: m.AiIntelligencePage })))
 
 const EMPTY: Transaction[] = []
 const INTRO_SEEN = 'nioryx_intro_seen'
@@ -321,15 +330,17 @@ export default function App() {
                 liveStatus={{
                   loading: active.loading,
                   error: Boolean(active.error),
-                  count: active.transactions.length,
+                  // Live: rows held. Datasets: rows in the whole dataset.
+                  count: isLive ? active.transactions.length : active.total,
                   source: data.source,
                 }}
               >
                 <div className="page-content">
                   {/* One calm transition per page change. */}
                   <AnimatePresence mode="wait">
-                    <motion.div key={activePage} {...pageTransition}>
-                      {page}
+                    {/* nx-stagger: each page section rises in, one after another. */}
+                    <motion.div key={activePage} className="nx-stagger" {...pageTransition}>
+                      <Suspense fallback={<PageSkeleton label={`Loading ${activePage}`} />}>{page}</Suspense>
                     </motion.div>
                   </AnimatePresence>
 

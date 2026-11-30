@@ -23,7 +23,11 @@ function LiveStatusChip({ status }: { status: LiveStatus }) {
       ? { label: 'Offline', dot: 'bg-danger', text: 'text-danger' }
       : status.source === 'live'
         ? { label: `Live · ${status.count}`, dot: 'bg-signal shadow-glow-signal', text: 'text-signal' }
-        : { label: `${name} · ${status.count}`, dot: 'bg-info', text: 'text-info' }
+        : {
+            label: `${name} · ${new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(status.count)} rows`,
+            dot: 'bg-info',
+            text: 'text-info',
+          }
 
   return (
     <span
