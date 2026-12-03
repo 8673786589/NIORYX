@@ -9,10 +9,8 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 # Load environment variables before configuring the database
 load_dotenv()
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "sqlite:///./nioryx.db"
-).strip()
+# Unset OR empty → local SQLite file, so the project runs with zero setup.
+DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip() or "sqlite:///./nioryx.db"
 
 # Hosted Postgres (Neon, Render, ...) hands out "postgres://" or
 # "postgresql://" URLs; this app uses the psycopg 3 driver.
